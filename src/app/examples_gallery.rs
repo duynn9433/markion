@@ -26,8 +26,11 @@ enum ThumbnailLine {
 impl ExamplesGallery {
     fn load(language: Language) -> io::Result<Self> {
         let mut index_path = PathBuf::from("assets/examples");
-        if language != Language::ZhHans {
-            index_path.push(language.code());
+        // Vietnamese has no translated examples yet and shows the English set.
+        match language {
+            Language::ZhHans => {}
+            Language::Vi => index_path.push(Language::En.code()),
+            _ => index_path.push(language.code()),
         }
         let index =
             bundled_resource_path(index_path.join("README.md")).ok_or(io::ErrorKind::NotFound)?;
@@ -492,7 +495,7 @@ mod tests {
     fn examples_gallery_has_localized_documents_for_every_interface_language() {
         for &language in Language::all() {
             let (index, daily_note) = match language {
-                Language::En => ("Markion Examples and Templates", "Daily note"),
+                Language::En | Language::Vi => ("Markion Examples and Templates", "Daily note"),
                 Language::ZhHans => ("Markion 样例与模板", "每日笔记"),
                 Language::ZhHant => ("Markion 範例與範本", "每日筆記"),
                 Language::De => ("Beispiele und Vorlagen für Markion", "Tagesnotiz"),

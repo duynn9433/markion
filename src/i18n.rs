@@ -12,6 +12,7 @@
 use crate::model::SidebarTab;
 
 mod ko;
+pub(crate) mod vi;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]
@@ -48,6 +49,7 @@ pub enum ContextMenuMsg {
 
 pub fn context_menu_t(language: Language, message: ContextMenuMsg) -> &'static str {
     let labels: &[&str; 28] = match language {
+        Language::Vi => &vi::CONTEXT_MENU,
         Language::Ko => &[
             "문단",
             "제목",
@@ -593,6 +595,7 @@ pub fn image_t(language: Language, message: ImageMsg) -> &'static str {
         "Editar origen de imagen",
     ];
     let catalog = match language {
+        Language::Vi => &vi::IMAGE,
         Language::Ko => &[
             "이미지",
             "삽입 정책",
@@ -807,6 +810,7 @@ pub fn table_t(language: Language, message: TableMsg) -> &'static str {
         "Tabla actualizada",
     ];
     let catalog = match language {
+        Language::Vi => &vi::TABLE,
         Language::Ko => &[
             "위에 삽입",
             "아래에 삽입",
@@ -851,6 +855,7 @@ pub enum ImageRecoveryMsg {
 
 pub fn image_recovery_t(language: Language, message: ImageRecoveryMsg) -> &'static str {
     let catalog: &[&str; 6] = match language {
+        Language::Vi => &vi::IMAGE_RECOVERY,
         Language::Ko => &[
             "이미지 작업",
             "복구",
@@ -922,6 +927,7 @@ pub enum StartupFailureMsg {
 
 pub fn startup_failure_tf(language: Language, message: StartupFailureMsg, args: &[&str]) -> String {
     let catalog: &[&str; 7] = match language {
+        Language::Vi => &vi::STARTUP_FAILURE,
         Language::Ko => &[
             "Markion을 시작할 수 없습니다",
             "Markion의 그래픽 렌더러를 시작하지 못했습니다. Markion은 Vulkan으로 창을 그리며, 사용 가능한 Vulkan 드라이버를 찾지 못했습니다.\n\n해결 방법:\n- 그래픽 카드의 Vulkan 드라이버를 설치하세요. GPU가 없는 컴퓨터에는 Mesa 소프트웨어 드라이버를 설치하세요 (Debian/Ubuntu/Fedora: mesa-vulkan-drivers, Arch: vulkan-swrast).\n- 드라이버를 직접 지정하려면 VK_DRIVER_FILES=/path/to/driver_icd.json 환경 변수로 Markion을 시작하세요 (이전 Vulkan 로더에서는 VK_ICD_FILENAMES).\n- 오래된 드라이버 매니페스트나 충돌하는 암시적 레이어가 있다면 VK_LOADER_DRIVERS_DISABLE 또는 VK_LOADER_LAYERS_DISABLE로 비활성화하세요.\n- Markion AppImage에는 소프트웨어 Vulkan 드라이버가 포함되어 있습니다. MARKION_SOFTWARE_VULKAN=1로 사용을 강제할 수 있습니다.\n\n전체 안내: {0}",
@@ -1013,6 +1019,7 @@ pub enum ImageStatusMsg {
 
 pub fn image_status_tf(language: Language, message: ImageStatusMsg, args: &[&str]) -> String {
     let catalog: &[&str; 8] = match language {
+        Language::Vi => &vi::IMAGE_STATUS,
         Language::Ko => &[
             "현재 선택 영역에 이미지가 없습니다",
             "처리할 수 있는 이미지 없음 ({0}개 건너뜀)",
@@ -1117,6 +1124,7 @@ pub enum Language {
     De,
     Es,
     Ko,
+    Vi,
 }
 
 impl Language {
@@ -1131,6 +1139,7 @@ impl Language {
             Self::De => "de",
             Self::Es => "es",
             Self::Ko => "ko",
+            Self::Vi => "vi",
         }
     }
 
@@ -1146,6 +1155,7 @@ impl Language {
             "de" | "deutsch" | "german" | "ger" | "deu" => Self::De,
             "es" | "espanol" | "español" | "spanish" | "spa" => Self::Es,
             "ko" | "ko-kr" | "kor" | "korean" | "한국어" => Self::Ko,
+            "vi" | "vi-vn" | "vie" | "vietnamese" | "tiếng việt" => Self::Vi,
             // English is the safe default for anything unrecognised.
             _ => Self::En,
         }
@@ -1163,6 +1173,7 @@ impl Language {
             Self::De => "Deutsch",
             Self::Es => "Español",
             Self::Ko => "한국어",
+            Self::Vi => "Tiếng Việt",
         }
     }
 
@@ -1178,6 +1189,7 @@ impl Language {
             Self::Fr,
             Self::Ja,
             Self::Ko,
+            Self::Vi,
         ]
     }
 }
@@ -2487,6 +2499,7 @@ const P0_ES: [&str; 32] = [
 
 pub fn p0_t(lang: Language, msg: P0Msg) -> &'static str {
     let table = match lang {
+        Language::Vi => &vi::P0,
         Language::Ko => &P0_KO,
         Language::En => &P0_EN,
         Language::ZhHans => &P0_ZH_HANS,
@@ -2914,6 +2927,7 @@ pub enum BlockGripMsg {
 
 pub fn block_grip_t(lang: Language, msg: BlockGripMsg) -> &'static str {
     let labels = match lang {
+        Language::Vi => vi::BLOCK_GRIP,
         Language::Ko => [
             "블록 핸들 클릭 시 메뉴 표시",
             "아래에 추가",
@@ -3018,6 +3032,7 @@ pub fn block_grip_t(lang: Language, msg: BlockGripMsg) -> &'static str {
 
 pub fn p1_t(lang: Language, msg: P1Msg) -> &'static str {
     let table = match lang {
+        Language::Vi => &vi::P1,
         Language::Ko => &P1_KO,
         Language::En => &P1_EN,
         Language::ZhHans => &P1_ZH_HANS,
@@ -3043,6 +3058,7 @@ pub enum AdvancedMsg {
 
 pub fn advanced_t(lang: Language, msg: AdvancedMsg) -> &'static str {
     let labels = match lang {
+        Language::Vi => vi::ADVANCED,
         Language::Ko => ["코드 접기", "코드 펼치기", "{0}줄"],
         Language::En => ["Fold code", "Expand code", "{0} lines"],
         Language::ZhHans => ["折叠代码", "展开代码", "{0} 行"],
@@ -3062,6 +3078,7 @@ pub fn advanced_t(lang: Language, msg: AdvancedMsg) -> &'static str {
 /// Look up a static (non-parameterised) message for `lang`.
 pub fn t(lang: Language, msg: Msg) -> &'static str {
     match lang {
+        Language::Vi => vi::t(msg),
         Language::Ko => ko::t(msg),
         Language::En => en(msg),
         Language::ZhHans => zh(msg),
@@ -3371,6 +3388,7 @@ pub struct MarkdownReferenceSection {
 /// Localized Markdown syntax cheat sheet for the Help overlay.
 pub fn markdown_reference(lang: Language) -> Vec<MarkdownReferenceSection> {
     match lang {
+        Language::Vi => vi::markdown_reference(),
         Language::Ko => ko::markdown_reference(),
         Language::En => markdown_reference_en(),
         Language::ZhHans => markdown_reference_zh_hans(),
@@ -4174,6 +4192,44 @@ fn build_shortcut_section(
 
 fn shortcut_labels(lang: Language) -> ShortcutLabels {
     match lang {
+        Language::Vi => ShortcutLabels {
+            sections: ["Tệp", "Thẻ", "Soạn thảo", "Xem", "Tìm kiếm", "Bảng", "Xuất"],
+            files: ["Tạo mới", "Mở", "Mở thư mục", "Lưu", "Lưu thành", "Thoát"],
+            tabs: ["Thẻ mới", "Mở trong thẻ mới", "Đóng thẻ", "Thẻ sau/trước"],
+            editing: [
+                "Đậm",
+                "Nghiêng",
+                "Mã trong dòng",
+                "Liên kết",
+                "Hình ảnh",
+                "Đoạn văn / Tiêu đề",
+                "Hoàn tác/Làm lại",
+                "Làm lại",
+            ],
+            view: [
+                "Chuyển chế độ xem",
+                t(lang, Msg::ItemSourceSplitPreview),
+                "Chế độ sửa trực quan",
+                "Chế độ đọc",
+                "Thanh bên",
+                "Tệp",
+                "Mục lục",
+                "Lọc tệp",
+                "Chủ đề",
+                "Chế độ tập trung",
+                "Chế độ máy chữ",
+                "Số dòng mã",
+                "Tùy chọn",
+            ],
+            search: ["Tìm", "Thay thế", "Kết quả sau/trước"],
+            tables: [
+                "Căn chỉnh bảng",
+                "Thêm/Xóa hàng",
+                "Chuyển hàng",
+                "Thêm/Xóa cột",
+            ],
+            export: ["HTML", "HTML thuần", "PDF", "LaTeX", "DOCX", "PNG", "JPEG"],
+        },
         Language::Ko => ShortcutLabels {
             sections: ["파일", "탭", "편집 중", "보기", "검색", "표", "내보내기"],
             files: [
@@ -4583,6 +4639,8 @@ fn shortcut_labels(lang: Language) -> ShortcutLabels {
 /// and the preferences summary).
 pub fn sidebar_tab_label(lang: Language, tab: SidebarTab) -> &'static str {
     match (lang, tab) {
+        (Language::Vi, SidebarTab::Files) => "tệp",
+        (Language::Vi, SidebarTab::Outline) => "mục lục",
         (Language::Ko, SidebarTab::Files) => "파일",
         (Language::Ko, SidebarTab::Outline) => "개요",
         (Language::En, SidebarTab::Files) => "files",
@@ -10137,6 +10195,12 @@ mod tests {
             assert_eq!(Language::from_code(code), Language::Ko);
         }
         assert_eq!(Language::Ko.code(), "ko");
+        for code in ["vi", "vi-vn", "vie", "vietnamese", "tiếng việt", " VI-VN "] {
+            assert_eq!(Language::from_code(code), Language::Vi);
+        }
+        assert_eq!(Language::Vi.code(), "vi");
+        assert_eq!(Language::Vi.native_name(), "Tiếng Việt");
+        assert!(Language::all().contains(&Language::Vi));
         assert_eq!(Language::Ko.native_name(), "한국어");
         assert!(Language::all().contains(&Language::Ko));
         let preferences = crate::model::AppPreferences {
@@ -11180,6 +11244,8 @@ mod tests {
             assert!(!t(Language::Es, msg).is_empty(), "empty Es for {msg:?}");
             assert_template_parity(t(Language::En, msg), t(Language::Ko, msg));
             assert!(!t(Language::Ko, msg).is_empty(), "empty Ko for {msg:?}");
+            assert_template_parity(t(Language::En, msg), t(Language::Vi, msg));
+            assert!(!t(Language::Vi, msg).is_empty(), "empty Vi for {msg:?}");
         }
     }
 }

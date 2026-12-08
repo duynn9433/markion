@@ -16,8 +16,11 @@ macro_rules! catalog {
 
         pub fn code_format_t(language: Language, message: CodeFormatMsg) -> &'static str {
             const LABELS: &[[&str; 8]] = &[$([$($text),+]),+];
+            if language == Language::Vi {
+                return crate::i18n::vi::CODE_FORMAT[message as usize];
+            }
             let index = match language {
-                Language::En => 0,
+                Language::En | Language::Vi => 0,
                 Language::ZhHans => 1,
                 Language::ZhHant => 2,
                 Language::Ja => 3,

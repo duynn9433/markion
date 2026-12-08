@@ -181,6 +181,9 @@ pub enum GitMsg {
 }
 
 pub fn git_t(language: Language, message: GitMsg) -> &'static str {
+    if language == Language::Vi {
+        return super::vi::git(message);
+    }
     let values = match message {
         GitMsg::BackupAndSync => [
             "Backup and Sync",
@@ -1924,7 +1927,7 @@ pub fn git_t(language: Language, message: GitMsg) -> &'static str {
         ],
     };
     values[match language {
-        Language::En => 0,
+        Language::En | Language::Vi => 0,
         Language::ZhHans => 1,
         Language::ZhHant => 2,
         Language::Ja => 3,

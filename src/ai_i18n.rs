@@ -6,7 +6,8 @@ macro_rules! catalog {
         impl AiMsg {pub const ALL:&'static [Self]=&[$(Self::$name),+];}
         pub fn ai_t(language:Language,message:AiMsg)->&'static str {
             const LABELS:&[[&str;8]]=&[$([$($text),+]),+];
-            let index=match language {Language::En=>0,Language::ZhHans=>1,Language::ZhHant=>2,Language::Ja=>3,Language::Fr=>4,Language::De=>5,Language::Es=>6,Language::Ko=>7};LABELS[message as usize][index]
+            if language==Language::Vi {return crate::i18n::vi::AI[message as usize];}
+            let index=match language {Language::En|Language::Vi=>0,Language::ZhHans=>1,Language::ZhHant=>2,Language::Ja=>3,Language::Fr=>4,Language::De=>5,Language::Es=>6,Language::Ko=>7};LABELS[message as usize][index]
         }
     }
 }
