@@ -454,6 +454,8 @@ pub struct AppPreferences {
     pub code_long_line_wrap: bool,
     /// Show manual code fold controls in Visual Edit.
     pub visual_code_folding: bool,
+    /// Redraw diagrams with the official Mermaid renderer when it is installed.
+    pub official_mermaid: bool,
     /// Explicit fenced-code font size in logical pixels. `None` derives the
     /// size from the rendered body size (the historical behavior).
     pub code_font_size: Option<u16>,
@@ -579,6 +581,7 @@ impl Default for AppPreferences {
             code_theme: CodeTheme::default(),
             code_long_line_wrap: true,
             visual_code_folding: false,
+            official_mermaid: true,
             code_font_size: None,
             preview_adaptive_width: false,
             editor_font_size: DEFAULT_EDITOR_FONT_SIZE,

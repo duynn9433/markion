@@ -281,6 +281,7 @@ impl MarkionApp {
                     app.code_theme = preferences.code_theme;
                     app.code_long_line_wrap = preferences.code_long_line_wrap;
                     app.set_visual_code_folding(preferences.visual_code_folding);
+                    app.set_official_mermaid(preferences.official_mermaid, cx);
                     app.code_font_size = preferences.code_font_size;
                     app.preview_adaptive_width = preferences.preview_adaptive_width;
                     app.editor_font_size = preferences.editor_font_size;
@@ -453,6 +454,22 @@ impl MarkionApp {
         self.status = self.trf(Msg::StatusCodeFontSize, &[&format!("{value}px")]);
         self.persist_preferences();
         cx.notify();
+    }
+
+    pub(super) fn toggle_official_mermaid(&mut self, cx: &mut Context<Self>) {
+        self.set_official_mermaid(!self.official_mermaid, cx);
+        self.persist_preferences();
+        cx.notify();
+    }
+
+    pub(super) fn set_official_mermaid(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        if self.official_mermaid == enabled {
+            return;
+        }
+        self.official_mermaid = enabled;
+        for image in self.diagram_cache.clear_completed() {
+            cx.drop_image(image, None);
+        }
     }
 
     pub(super) fn toggle_visual_code_folding(&mut self, cx: &mut Context<Self>) {

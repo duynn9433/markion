@@ -8243,6 +8243,15 @@ fn preferences_appearance_body(
                             .id("preferences-visual-code-folding")
                             .debug_selector(|| "preferences-visual-code-folding".to_string()),
                         )
+                        .child(preference_boolean_row(
+                            app.tr(Msg::PrefPanelOfficialMermaid),
+                            app.official_mermaid,
+                            app.language,
+                            palette,
+                            cx.listener(|app, _: &MouseUpEvent, _window, cx| {
+                                app.toggle_official_mermaid(cx);
+                            }),
+                        ))
                         .child({
                             // Stepper shows the effective size (explicit, or
                             // derived from the reading size when unset).

@@ -55,6 +55,8 @@ struct PreferencesFile {
     code_long_line_wrap: bool,
     #[serde(deserialize_with = "deserialize_bool_or_false")]
     visual_code_folding: bool,
+    #[serde(deserialize_with = "deserialize_bool_or_true")]
+    official_mermaid: bool,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -595,6 +597,7 @@ impl From<&AppPreferences> for PreferencesFile {
             code_theme: preferences.code_theme.config_value().to_string(),
             code_long_line_wrap: preferences.code_long_line_wrap,
             visual_code_folding: preferences.visual_code_folding,
+            official_mermaid: preferences.official_mermaid,
             code_font_size: preferences
                 .code_font_size
                 .map(|size| normalize_code_font_size(size as i64)),
@@ -682,6 +685,7 @@ impl From<PreferencesFile> for AppPreferences {
             code_theme: CodeTheme::from_config(&file.code_theme),
             code_long_line_wrap: file.code_long_line_wrap,
             visual_code_folding: file.visual_code_folding,
+            official_mermaid: file.official_mermaid,
             code_font_size: file
                 .code_font_size
                 .map(|size| normalize_code_font_size(size as i64)),
@@ -1452,6 +1456,7 @@ mod tests {
             code_theme: CodeTheme::Light,
             code_long_line_wrap: false,
             visual_code_folding: true,
+            official_mermaid: false,
             code_font_size: Some(16),
             ..AppPreferences::default()
         };
@@ -1459,11 +1464,13 @@ mod tests {
         assert!(rendered.contains("code_theme = \"light\""));
         assert!(rendered.contains("code_long_line_wrap = false"));
         assert!(rendered.contains("visual_code_folding = true"));
+        assert!(rendered.contains("official_mermaid = false"));
         assert!(rendered.contains("code_font_size = 16"));
         let parsed = parse_app_preferences(&rendered).unwrap();
         assert_eq!(parsed.code_theme, CodeTheme::Light);
         assert!(!parsed.code_long_line_wrap);
         assert!(parsed.visual_code_folding);
+        assert!(!parsed.official_mermaid);
         assert_eq!(parsed.code_font_size, Some(16));
 
         // The default (dark / wrapped / follow reading size) omits the size key.

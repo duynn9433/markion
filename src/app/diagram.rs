@@ -6,6 +6,11 @@ use gpui::{RenderImage, Size};
 use markion_diagram::{DiagramError, DiagramErrorKind, DiagramRender, DiagramTheme};
 
 mod fonts;
+mod official;
+
+/// Pause before starting the external renderer, so that sources which only
+/// exist while the user is typing are not rendered.
+const OFFICIAL_SETTLE: std::time::Duration = std::time::Duration::from_millis(600);
 
 pub(super) const DIAGRAM_CACHE_CAPACITY: usize = 128;
 /// Completed diagram raster budget (mirrors MathCache's byte bound).
@@ -222,6 +227,13 @@ pub(super) struct DiagramCache {
     painted: Rc<RefCell<Vec<DiagramCacheKey>>>,
     in_flight: HashSet<DiagramCacheKey>,
     render_queue: VecDeque<DiagramCacheKey>,
+    /// Keys whose raster already comes from the official renderer.
+    official: HashSet<DiagramCacheKey>,
+    /// Keys the official renderer could not draw; not retried.
+    official_failed: HashSet<DiagramCacheKey>,
+    official_busy: bool,
+    /// When each built-in render finished, to time the settle pause.
+    finished_at: HashMap<DiagramCacheKey, std::time::Instant>,
 }
 
 impl DiagramCache {
@@ -240,6 +252,10 @@ impl DiagramCache {
             painted: Rc::default(),
             in_flight: HashSet::new(),
             render_queue: VecDeque::new(),
+            official: HashSet::new(),
+            official_failed: HashSet::new(),
+            official_busy: false,
+            finished_at: HashMap::new(),
         }
     }
 
@@ -260,6 +276,8 @@ impl DiagramCache {
                 }
             }
         }
+        self.official.remove(&key);
+        self.finished_at.remove(&key);
         self.entries.insert(key.clone(), DiagramCacheEntry::Pending);
         if !self.in_flight.contains(&key) && !self.render_queue.contains(&key) {
             self.render_queue.push_back(key);
@@ -336,7 +354,79 @@ impl DiagramCache {
             }
         };
         self.entries.insert(key.clone(), entry);
+        self.finished_at
+            .insert(key.clone(), std::time::Instant::now());
         self.completed_order.push_back(key.clone());
+        dropped
+    }
+
+    /// The next visible diagram still showing the built-in render.
+    fn next_official(&self) -> Option<DiagramCacheKey> {
+        self.visible
+            .iter()
+            .find(|key| {
+                !self.official.contains(key)
+                    && !self.official_failed.contains(key)
+                    && matches!(
+                        self.entries.get(key),
+                        Some(DiagramCacheEntry::Ready(..) | DiagramCacheEntry::Error(_))
+                    )
+                    // The source size limit applies to both renderers.
+                    && !matches!(
+                        self.entries.get(key),
+                        Some(DiagramCacheEntry::Error(error))
+                            if error.kind() == DiagramErrorKind::InputTooLarge
+                    )
+            })
+            .cloned()
+    }
+
+    /// Swaps a finished entry for the official raster without passing through
+    /// `Pending`, so the diagram does not flash a placeholder.
+    pub(super) fn upgrade(
+        &mut self,
+        key: &DiagramCacheKey,
+        image: Arc<RenderImage>,
+        presentation: Size<Pixels>,
+    ) -> Vec<Arc<RenderImage>> {
+        let mut dropped = Vec::new();
+        let old_bytes = match self.entries.get(key) {
+            Some(DiagramCacheEntry::Ready(old, _)) => render_image_byte_len(old),
+            Some(DiagramCacheEntry::Error(_)) => 0,
+            _ => return dropped,
+        };
+        let bytes = render_image_byte_len(&image);
+        // Take the key out of eviction order so it cannot evict itself.
+        self.completed_order.retain(|completed| completed != key);
+        self.completed_bytes -= old_bytes;
+        if bytes <= self.max_completed_bytes && self.make_raster_space(bytes, &mut dropped) {
+            self.completed_bytes += bytes;
+            if let Some(DiagramCacheEntry::Ready(old, _)) = self
+                .entries
+                .insert(key.clone(), DiagramCacheEntry::Ready(image, presentation))
+            {
+                dropped.push(old);
+            }
+            self.official.insert(key.clone());
+        } else {
+            self.completed_bytes += old_bytes;
+            self.official_failed.insert(key.clone());
+        }
+        self.completed_order.push_back(key.clone());
+        dropped
+    }
+
+    /// Forgets finished rasters so they are drawn again.
+    pub(super) fn clear_completed(&mut self) -> Vec<Arc<RenderImage>> {
+        let mut dropped = Vec::new();
+        for key in std::mem::take(&mut self.completed_order) {
+            if let Some(DiagramCacheEntry::Ready(image, _)) = self.entries.remove(&key) {
+                self.completed_bytes -= render_image_byte_len(&image);
+                dropped.push(image);
+            }
+        }
+        self.official.clear();
+        self.official_failed.clear();
         dropped
     }
 
@@ -598,7 +688,7 @@ impl Element for InlineDiagram {
     ) -> (LayoutId, ()) {
         // Keep height automatic so a narrower column constrains both
         // dimensions. Img's own layout fills in a fixed height too early.
-        let mut frame = div().w(self.intrinsic.width).max_w_full();
+        let mut frame = div().w(self.intrinsic.width).max_w_full().mx_auto();
         frame.style().aspect_ratio = Some(self.intrinsic.width / self.intrinsic.height);
         (frame.into_any_element().request_layout(window, cx), ())
     }
@@ -837,6 +927,7 @@ impl MarkionApp {
                     app.diagram_cache.visible.insert(zoom.key.clone());
                 }
                 app.schedule_diagram_renders(keys, cx);
+                app.start_official_diagram_render(cx);
             });
         });
     }
@@ -899,24 +990,102 @@ impl MarkionApp {
         self.drain_diagram_render_queue(cx);
     }
 
+    /// Draws one visible diagram with the official renderer, if installed.
+    fn start_official_diagram_render(&mut self, cx: &mut Context<Self>) {
+        if !self.official_mermaid || self.diagram_cache.official_busy {
+            return;
+        }
+        let Some(key) = self.diagram_cache.next_official() else {
+            return;
+        };
+        let (Some(renderer), Some(output)) = (
+            official::renderer(),
+            official::cached_png(&key.source, key.theme),
+        ) else {
+            return;
+        };
+        self.diagram_cache.official_busy = true;
+        let settle = self
+            .diagram_cache
+            .finished_at
+            .get(&key)
+            .map_or(OFFICIAL_SETTLE, |at| {
+                OFFICIAL_SETTLE.saturating_sub(at.elapsed())
+            });
+        let max_raster_bytes = self.diagram_cache.max_completed_bytes;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(settle).await;
+            let wanted = this
+                .update(cx, |app, _| app.diagram_cache.visible.contains(&key))
+                .unwrap_or(false);
+            let result = if wanted {
+                let (source, theme) = (key.source.clone(), key.theme);
+                Some(
+                    cx.background_spawn(async move {
+                        official::render_to(&renderer, &source, theme, &output)?;
+                        official::load(&output, max_raster_bytes)
+                            .ok_or_else(|| "renderer wrote an unreadable PNG".to_string())
+                    })
+                    .await,
+                )
+            } else {
+                None
+            };
+            let _ = this.update(cx, |app, cx| {
+                app.diagram_cache.official_busy = false;
+                match result {
+                    // The preference may have been switched off meanwhile.
+                    Some(Ok((image, presentation))) if app.official_mermaid => {
+                        for old in app.diagram_cache.upgrade(&key, image, presentation) {
+                            cx.drop_image(old, None);
+                        }
+                    }
+                    Some(Err(error)) => {
+                        tracing::warn!(%error, "official Mermaid render failed");
+                        app.diagram_cache.official_failed.insert(key);
+                    }
+                    Some(Ok(_)) | None => {}
+                }
+                // Chain directly: a background window may not redraw for a while.
+                app.start_official_diagram_render(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn drain_diagram_render_queue(&mut self, cx: &mut Context<Self>) {
         let max_raster_bytes = self.diagram_cache.max_completed_bytes;
         while let Some(key) = self.diagram_cache.pop_next_render() {
             let registry = builtin_diagram_registry();
             let render_key = key.clone();
+            let cached = (self.official_mermaid && official::renderer().is_some())
+                .then(|| official::cached_png(&key.source, key.theme))
+                .flatten();
             cx.spawn(async move |this, cx| {
-                let result = cx
+                let (result, from_official) = cx
                     .background_spawn(async move {
-                        registry
+                        if let Some(hit) = cached
+                            .as_deref()
+                            .and_then(|path| official::load(path, max_raster_bytes))
+                        {
+                            return (Ok(hit), true);
+                        }
+                        let result = registry
                             .render(&render_key.backend_id, &render_key.source, render_key.theme)
-                            .and_then(|render| rasterize_diagram(render, max_raster_bytes))
+                            .and_then(|render| rasterize_diagram(render, max_raster_bytes));
+                        (result, false)
                     })
                     .await;
                 let _ = this.update(cx, |app, cx| {
+                    if from_official {
+                        app.diagram_cache.official.insert(key.clone());
+                    }
                     for image in app.diagram_cache.complete(&key, result) {
                         cx.drop_image(image, None);
                     }
                     app.drain_diagram_render_queue(cx);
+                    app.start_official_diagram_render(cx);
                     cx.notify();
                 });
             })
@@ -1322,6 +1491,30 @@ mod tests {
                 "flowchart must be admitted into default DiagramCache for {theme:?}"
             );
         }
+    }
+
+    #[test]
+    fn official_raster_replaces_only_finished_visible_entries() {
+        let mut cache = DiagramCache::new(4);
+        let mut dropped = Vec::new();
+        let key = key("A --> B", DiagramTheme::Light);
+        assert!(cache.reserve_pending(key.clone(), &mut dropped));
+        cache.visible.insert(key.clone());
+        // Still pending: nothing to upgrade yet.
+        assert_eq!(cache.next_official(), None);
+
+        let (builtin, size) = image(1);
+        cache.complete(&key, Ok((builtin.clone(), size)));
+        assert_eq!(cache.next_official(), Some(key.clone()));
+
+        let (official, size) = image(2);
+        let old = cache.upgrade(&key, official.clone(), size);
+        assert!(old.iter().any(|image| Arc::ptr_eq(image, &builtin)));
+        assert_eq!(cache.next_official(), None);
+        assert_eq!(cache.completed_bytes(), render_image_byte_len(&official));
+
+        assert_eq!(cache.clear_completed().len(), 1);
+        assert_eq!((cache.len(), cache.completed_bytes()), (0, 0));
     }
 
     #[test]

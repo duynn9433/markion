@@ -1093,6 +1093,7 @@ pub(super) fn t(msg: Msg) -> &'static str {
         Msg::PrefPanelCodeThemeLight => "Sáng",
         Msg::PrefPanelCodeThemeDark => "Tối",
         Msg::PrefPanelCodeWrap => "Tự xuống dòng",
+        Msg::PrefPanelOfficialMermaid => "Vẽ sơ đồ bằng Mermaid chính thức",
         Msg::PrefPanelVisualCodeFolding => "Cho phép gập mã khi sửa trực quan",
         Msg::PrefPanelCodeFontSize => "Cỡ chữ mã",
         Msg::PrefPanelCodeFontFollowReading => "Theo cỡ chữ khi đọc",
