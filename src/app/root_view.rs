@@ -321,7 +321,7 @@ impl Render for MarkionApp {
             .relative()
             .flex()
             .flex_col()
-            .font_family(".SystemUIFont")
+            .font_family(self.resolved_font_families.interface.clone())
             // The transparent resize/shadow margin: content lives inside it,
             // while the absolute grips below sit at the surface edges.
             .pt(csd_margin.top)
@@ -360,7 +360,7 @@ impl Render for MarkionApp {
                 }])
             })
             .text_color(palette.text)
-            .font_family(".SystemUIFont")
+            .font_family(self.resolved_font_families.interface.clone())
             .track_focus(&self.focus_handle(cx))
             .on_action(cx.listener(Self::new_document))
             .on_action(cx.listener(Self::open_document))
@@ -1557,7 +1557,7 @@ fn selection_toolbar_view(
         .border_color(palette.border)
         .bg(palette.surface_bg)
         .shadow_md()
-        .font_family(".SystemUIFont")
+        .font_family(app.resolved_font_families.interface.clone())
         .line_height(px(15.))
         .flex()
         .flex_wrap()
@@ -8158,6 +8158,7 @@ fn preferences_appearance_body(
                                 }
                             }),
                         ))
+                        .child(preference_font_row(app, FontSlot::Interface, cx))
                         .child(preference_font_row(app, FontSlot::Editor, cx))
                         .child(preference_font_row(app, FontSlot::Rendered, cx)),
                 )
@@ -9253,6 +9254,7 @@ pub(super) fn preference_font_row(
         FontSlot::Editor => app.editor_font_family.as_ref(),
         FontSlot::Rendered => app.rendered_font_family.as_ref(),
         FontSlot::Code => app.code_font_family.as_ref(),
+        FontSlot::Interface => app.interface_font_family.as_ref(),
     };
     let effective = slot.select(&app.resolved_font_families).clone();
     let picker_open = app.font_picker == Some(slot);
@@ -9345,6 +9347,7 @@ fn font_picker_list(
         FontSlot::Editor => app.editor_font_family.clone(),
         FontSlot::Rendered => app.rendered_font_family.clone(),
         FontSlot::Code => app.code_font_family.clone(),
+        FontSlot::Interface => app.interface_font_family.clone(),
     };
     let mut names = app.installed_font_names.clone();
     names.sort_by(|left, right| {

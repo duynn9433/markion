@@ -631,6 +631,7 @@ pub(super) fn t(msg: Msg) -> &'static str {
         Msg::PrefPanelEditorFontFamily => "소스 글꼴",
         Msg::PrefPanelRenderedFontFamily => "읽기 글꼴",
         Msg::PrefPanelCodeFontFamily => "코드 글꼴",
+        Msg::PrefPanelInterfaceFontFamily => "인터페이스 글꼴",
         Msg::PrefPanelFontFollowTheme => "테마 따르기 ({0})",
         Msg::PrefPanelFontFollowThemeAction => "테마 따르기",
         Msg::PrefPanelFontChangeAction => "변경…",

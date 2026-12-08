@@ -1,0 +1,5 @@
+- [x] Preference, persistence and reset
+- [x] Preferences row and chrome wiring
+- [x] Translations
+- [x] Full root test suite
+- [ ] Visual check in the running app

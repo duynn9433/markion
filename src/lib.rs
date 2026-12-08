@@ -10753,6 +10753,7 @@ Intro.
             editor_font_family: Some("Cascadia Code".to_string()),
             rendered_font_family: Some("Georgia".to_string()),
             code_font_family: None,
+            interface_font_family: None,
             heading_menu_max_level: EXTENDED_HEADING_MENU_MAX_LEVEL,
             compact_interface: false,
             compact_translucency: false,

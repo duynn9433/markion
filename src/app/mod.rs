@@ -2677,15 +2677,17 @@ pub(super) struct ResolvedFontFamilies {
     pub(super) editor: SharedString,
     pub(super) rendered: SharedString,
     pub(super) code: SharedString,
+    pub(super) interface: SharedString,
 }
 
-/// One document font slot, addressed by the Preferences panel's capture input
+/// One configurable font slot, addressed by the Preferences panel's capture input
 /// and the family setter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum FontSlot {
     Editor,
     Rendered,
     Code,
+    Interface,
 }
 
 impl FontSlot {
@@ -2695,6 +2697,7 @@ impl FontSlot {
             FontSlot::Editor => &fonts.editor,
             FontSlot::Rendered => &fonts.rendered,
             FontSlot::Code => &fonts.code,
+            FontSlot::Interface => &fonts.interface,
         }
     }
 }
@@ -2756,6 +2759,13 @@ impl MarkionApp {
                 self.code_font_family.as_deref(),
                 theme_fonts.code.as_deref(),
                 DEFAULT_CODE_FONT_FAMILY,
+            )
+            .into(),
+            // Themes carry document fonts only.
+            interface: resolve_font_family(
+                self.interface_font_family.as_deref(),
+                None,
+                SYSTEM_UI_FONT_FAMILY,
             )
             .into(),
         };
@@ -3460,6 +3470,7 @@ struct MarkionApp {
     editor_font_family: Option<String>,
     rendered_font_family: Option<String>,
     code_font_family: Option<String>,
+    interface_font_family: Option<String>,
     /// Resolved per-plane families (preference over theme over default),
     /// recomputed whenever a font preference or the active theme changes so
     /// render code never re-derives per frame.

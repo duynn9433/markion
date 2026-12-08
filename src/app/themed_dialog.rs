@@ -40,6 +40,7 @@ impl MarkionApp {
             focus: cx.focus_handle(),
             palette: self.palette(),
             language: self.language,
+            font: self.resolved_font_families.interface.clone(),
             title,
             detail,
             choices,
@@ -56,6 +57,7 @@ struct ThemedPrompt {
     focus: FocusHandle,
     palette: ThemePalette,
     language: Language,
+    font: SharedString,
     title: SharedString,
     detail: SharedString,
     choices: &'static [(&'static str, Msg)],
@@ -127,7 +129,7 @@ impl Render for ThemedPrompt {
                     .bg(palette.panel_bg)
                     .text_color(palette.text)
                     .whitespace_normal()
-                    .font_family(".SystemUIFont")
+                    .font_family(self.font.clone())
                     .shadow_lg()
                     .flex()
                     .flex_col()

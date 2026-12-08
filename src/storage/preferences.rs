@@ -89,6 +89,12 @@ struct PreferencesFile {
         deserialize_with = "deserialize_optional_font_family"
     )]
     code_font_family: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_optional_font_family"
+    )]
+    interface_font_family: Option<String>,
     #[serde(default = "default_heading_menu_max_level")]
     heading_menu_max_level: u8,
     #[serde(deserialize_with = "deserialize_bool_or_true")]
@@ -606,6 +612,9 @@ impl From<&AppPreferences> for PreferencesFile {
             code_font_family: crate::model::normalize_font_family(
                 preferences.code_font_family.as_deref(),
             ),
+            interface_font_family: crate::model::normalize_font_family(
+                preferences.interface_font_family.as_deref(),
+            ),
             heading_menu_max_level: preferences.heading_menu_max_level,
             compact_interface: preferences.compact_interface,
             compact_translucency: preferences.compact_translucency,
@@ -688,6 +697,9 @@ impl From<PreferencesFile> for AppPreferences {
                 file.rendered_font_family.as_deref(),
             ),
             code_font_family: crate::model::normalize_font_family(file.code_font_family.as_deref()),
+            interface_font_family: crate::model::normalize_font_family(
+                file.interface_font_family.as_deref(),
+            ),
             heading_menu_max_level: normalize_heading_menu_max_level(file.heading_menu_max_level),
             compact_interface: file.compact_interface,
             compact_translucency: file.compact_translucency,
@@ -1500,12 +1512,14 @@ mod tests {
             editor_font_family: Some("Cascadia Code".to_string()),
             rendered_font_family: Some("Source Serif 4".to_string()),
             code_font_family: Some(".SystemUIFont".to_string()),
+            interface_font_family: Some("Noto Sans".to_string()),
             ..AppPreferences::default()
         };
         let rendered = render_app_preferences(&preferences);
         assert!(rendered.contains("editor_font_family = \"Cascadia Code\""));
         assert!(rendered.contains("rendered_font_family = \"Source Serif 4\""));
         assert!(rendered.contains("code_font_family = \".SystemUIFont\""));
+        assert!(rendered.contains("interface_font_family = \"Noto Sans\""));
         let parsed = parse_app_preferences(&rendered).unwrap();
         assert_eq!(parsed.editor_font_family.as_deref(), Some("Cascadia Code"));
         assert_eq!(
@@ -1513,6 +1527,7 @@ mod tests {
             Some("Source Serif 4")
         );
         assert_eq!(parsed.code_font_family.as_deref(), Some(".SystemUIFont"));
+        assert_eq!(parsed.interface_font_family.as_deref(), Some("Noto Sans"));
     }
 
     #[test]
@@ -1522,6 +1537,7 @@ mod tests {
         assert!(AppPreferences::default().editor_font_family.is_none());
         assert!(AppPreferences::default().rendered_font_family.is_none());
         assert!(AppPreferences::default().code_font_family.is_none());
+        assert!(AppPreferences::default().interface_font_family.is_none());
 
         let text = "theme = \"Paper\"\neditor_font_family = \"\"\nrendered_font_family = \"   \"\ncode_font_family = 12\n";
         let parsed = parse_app_preferences(text).unwrap();

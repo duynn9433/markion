@@ -290,6 +290,7 @@ impl MarkionApp {
                     app.editor_font_family = None;
                     app.rendered_font_family = None;
                     app.code_font_family = None;
+                    app.interface_font_family = None;
                     app.recompute_resolved_font_families();
                     app.refresh_typography_measurements(true, true);
                     app.heading_menu_max_level = preferences.heading_menu_max_level;
@@ -571,6 +572,7 @@ impl MarkionApp {
                 FontSlot::Editor => Msg::PrefPanelEditorFontFamily,
                 FontSlot::Rendered => Msg::PrefPanelRenderedFontFamily,
                 FontSlot::Code => Msg::PrefPanelCodeFontFamily,
+                FontSlot::Interface => Msg::PrefPanelInterfaceFontFamily,
             },
         )
     }
@@ -588,6 +590,7 @@ impl MarkionApp {
             FontSlot::Editor => &mut self.editor_font_family,
             FontSlot::Rendered => &mut self.rendered_font_family,
             FontSlot::Code => &mut self.code_font_family,
+            FontSlot::Interface => &mut self.interface_font_family,
         };
         if *current == family {
             return;

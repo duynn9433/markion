@@ -478,6 +478,9 @@ pub struct AppPreferences {
     /// Edit source islands, reference-definition views). `None` follows the
     /// active theme's `[fonts]` code entry, then "JetBrains Mono".
     pub code_font_family: Option<String>,
+    /// Explicit font for menus, sidebars, outline and dialogs; `None` keeps
+    /// the platform default.
+    pub interface_font_family: Option<String>,
     /// Maximum ATX heading level exposed in the Format menu and shortcut
     /// reference. Allowed values are `5` (default) and `6`.
     pub heading_menu_max_level: u8,
@@ -585,6 +588,7 @@ impl Default for AppPreferences {
             editor_font_family: None,
             rendered_font_family: None,
             code_font_family: None,
+            interface_font_family: None,
             heading_menu_max_level: DEFAULT_HEADING_MENU_MAX_LEVEL,
             compact_interface: true,
             compact_translucency: true,
