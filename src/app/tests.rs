@@ -34371,3 +34371,77 @@ fn read_themes_give_headings_more_room() {
     let restored = parse_theme_definition(&render_theme_definition(&theme)).unwrap();
     assert_eq!(restored.typography, theme.typography);
 }
+
+#[test]
+fn opening_a_file_roots_the_tree_at_its_git_project() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let nested = project.join("docs").join("deep");
+    std::fs::create_dir_all(&nested).unwrap();
+    std::fs::create_dir_all(project.join(".git")).unwrap();
+
+    assert_eq!(project_root_for(&nested, None), project);
+    // A repository at the home directory is dotfiles, not a project.
+    assert_eq!(project_root_for(&nested, Some(&project)), nested);
+    assert_eq!(project_root_for(temp.path(), None), temp.path());
+}
+
+#[test]
+fn first_tree_scan_reveals_only_the_path_to_the_open_document() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = comparable_document_path(temp.path());
+    for folder in ["docs/deep", "docs/other", "api"] {
+        std::fs::create_dir_all(root.join(folder)).unwrap();
+    }
+    let page = root.join("docs/deep/page.md");
+    std::fs::write(&page, "# page").unwrap();
+    let tree = FileTree::scan(&root).unwrap();
+    let mut collapsed = HashSet::from([root.join("docs"), root.join("api")]);
+
+    reveal_document_in_tree(&tree, &page, &mut collapsed);
+
+    assert_eq!(
+        collapsed,
+        HashSet::from([root.join("docs/other"), root.join("api")])
+    );
+}
+
+#[test]
+fn folder_landing_page_prefers_the_readme() {
+    let temp = tempfile::tempdir().unwrap();
+    assert_eq!(folder_landing_page(temp.path()), None);
+    std::fs::write(temp.path().join("index.md"), "# index").unwrap();
+    assert_eq!(
+        folder_landing_page(temp.path()),
+        Some(temp.path().join("index.md"))
+    );
+    std::fs::write(temp.path().join("README.md"), "# readme").unwrap();
+    assert_eq!(
+        folder_landing_page(temp.path()),
+        Some(temp.path().join("README.md"))
+    );
+}
+
+#[test]
+fn watched_folders_skip_build_and_hidden_directories() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    for folder in [
+        "docs/deep",
+        "target/debug",
+        "node_modules/a",
+        ".git/objects",
+    ] {
+        std::fs::create_dir_all(root.join(folder)).unwrap();
+    }
+    let mut folders = markion::file_tree_watch_directories(root, false);
+    folders.sort();
+    assert_eq!(
+        folders,
+        vec![
+            root.to_path_buf(),
+            root.join("docs"),
+            root.join("docs/deep")
+        ]
+    );
+}

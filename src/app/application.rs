@@ -142,6 +142,37 @@ pub(super) enum AutosaveOutcome {
     },
 }
 
+/// Watches the workspace. Linux needs one inotify watch per folder, so there
+/// only the folders the tree shows (plus the Git state it reports) are watched;
+/// elsewhere one recursive watch is cheap.
+fn watch_workspace(
+    watcher: &mut notify::RecommendedWatcher,
+    root: &Path,
+    show_hidden: bool,
+    watched: &mut HashSet<PathBuf>,
+) -> notify::Result<()> {
+    use notify::RecursiveMode::{NonRecursive, Recursive};
+
+    if !cfg!(target_os = "linux") {
+        return watcher.watch(root, Recursive);
+    }
+    let folders: HashSet<PathBuf> = markion::file_tree_watch_directories(root, show_hidden)
+        .into_iter()
+        .collect();
+    for folder in folders.difference(watched) {
+        watcher.watch(folder, NonRecursive)?;
+    }
+    if watched.is_empty() {
+        let git = root.join(".git");
+        if git.is_dir() {
+            watcher.watch(&git, NonRecursive)?;
+            watcher.watch(&git.join("refs"), Recursive)?;
+        }
+    }
+    *watched = folders;
+    Ok(())
+}
+
 /// Whether a watcher event can change the file tree of `root` scanned with
 /// `show_hidden`. Content and metadata writes (including our own saves) and
 /// reads cannot; creates, deletes, and renames can unless every path they name
@@ -1039,7 +1070,24 @@ impl MarkionApp {
         self.active_menu = None;
         self.persist_preferences();
         self.schedule_file_tree_scan(Some(display_path), cx);
+        self.open_folder_landing_page(cx);
         cx.notify();
+    }
+
+    /// Shows the folder's README when the window holds nothing but the empty
+    /// draft and no session is being restored.
+    pub(super) fn open_folder_landing_page(&mut self, cx: &mut Context<Self>) {
+        let tab = self.active_tab();
+        if self.startup_restore.is_some()
+            || self.tabs.len() != 1
+            || tab.is_dirty()
+            || tab.path().is_some()
+        {
+            return;
+        }
+        if let Some(page) = folder_landing_page(&self.workspace_root) {
+            self.apply_startup_open_intent(StartupOpenIntent::File(page), cx);
+        }
     }
 
     pub(super) fn after_document_changed(&mut self, cx: &mut Context<Self>) {
@@ -1547,11 +1595,18 @@ impl MarkionApp {
                         &app.workspace_root,
                     );
                 if apply {
+                    let first_scan = app.file_tree_needs_initial_collapse;
                     update_file_tree_collapse_state_from_scan(
                         &scanned,
                         &mut app.collapsed_tree_paths,
                         &mut app.file_tree_needs_initial_collapse,
                     );
+                    if first_scan
+                        && let Ok(tree) = &scanned
+                        && let Some(path) = app.active_tab().path().map(Path::to_path_buf)
+                    {
+                        reveal_document_in_tree(tree, &path, &mut app.collapsed_tree_paths);
+                    }
                     match scanned {
                         Ok(tree) => {
                             app.file_tree = Some(tree);
@@ -1618,18 +1673,19 @@ impl MarkionApp {
                             }
                         },
                     )?;
-                    watcher.watch(&watch_root, notify::RecursiveMode::Recursive)?;
-                    Ok::<_, notify::Error>(watcher)
+                    let mut folders = HashSet::new();
+                    watch_workspace(&mut watcher, &watch_root, show_hidden, &mut folders)?;
+                    Ok::<_, notify::Error>((watcher, folders))
                 })
                 .await;
-            let _watcher = match watched {
-                Ok(watcher) => {
+            let (mut watcher, mut folders) = match watched {
+                Ok(watched) => {
                     let _ = this.update(cx, |app, _| {
                         if app.file_tree_watch_generation == generation {
                             app.git_ui.watcher_polling = false;
                         }
                     });
-                    watcher
+                    watched
                 }
                 Err(_) => {
                     let _ = this.update(cx, |app, _| {
@@ -1670,6 +1726,24 @@ impl MarkionApp {
                 }
                 while rx.try_recv().is_ok() {}
                 while git_rx.try_recv().is_ok() {}
+                // Folders created since the last pass need their own watch.
+                if tree_changed && cfg!(target_os = "linux") {
+                    let watch_root = root.clone();
+                    (watcher, folders) = cx
+                        .background_executor()
+                        .spawn(async move {
+                            if let Err(error) = watch_workspace(
+                                &mut watcher,
+                                &watch_root,
+                                show_hidden,
+                                &mut folders,
+                            ) {
+                                tracing::warn!(%error, "could not watch a new folder");
+                            }
+                            (watcher, folders)
+                        })
+                        .await;
+                }
                 let _ = this.update(cx, |app, cx| {
                     if app.file_tree_watch_generation != generation {
                         return;
@@ -2943,6 +3017,9 @@ impl MarkionApp {
         self.center_cursor_if_typewriter();
         self.sync_and_persist_session();
         self.persist_preferences();
+        if surviving.is_empty() {
+            self.open_folder_landing_page(cx);
+        }
         cx.notify();
     }
 

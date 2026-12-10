@@ -936,6 +936,29 @@ fn collect_file_tree_entries(
     Ok(())
 }
 
+/// The folders the tree can show under `root`, `root` included. Watching these
+/// one by one avoids a watch on every build and dependency folder.
+pub fn file_tree_watch_directories(root: &Path, show_hidden: bool) -> Vec<PathBuf> {
+    let mut found = vec![root.to_path_buf()];
+    let mut next = 0;
+    while next < found.len() {
+        if let Ok(children) = fs::read_dir(&found[next]) {
+            for child in children.flatten() {
+                // `file_type` does not follow symlinks, so links cannot loop.
+                if !child.file_type().is_ok_and(|kind| kind.is_dir()) {
+                    continue;
+                }
+                let path = child.path();
+                if !is_always_excluded(&path) && !is_hidden_entry(&child, &path, show_hidden) {
+                    found.push(path);
+                }
+            }
+        }
+        next += 1;
+    }
+    found
+}
+
 /// Whether a filesystem change at `path` can alter a tree of `root` scanned
 /// with `show_hidden`. A path inside an always-excluded directory, or (with
 /// hidden entries off) a dot-named entry or anything inside one, cannot.

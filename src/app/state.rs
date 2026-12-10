@@ -2496,7 +2496,56 @@ pub(super) fn workspace_root_for_document(
         return Some(comparable_document_path(root));
     }
 
-    document_path.parent().map(comparable_document_path)
+    let parent = document_path.parent()?;
+    Some(comparable_document_path(project_root_for(
+        parent,
+        env::home_dir().as_deref(),
+    )))
+}
+
+/// The nearest enclosing Git checkout, so opening one file shows its whole
+/// project. A home directory kept under Git (dotfiles) is not a project.
+pub(super) fn project_root_for<'a>(folder: &'a Path, home: Option<&Path>) -> &'a Path {
+    folder
+        .ancestors()
+        .take_while(|ancestor| Some(*ancestor) != home)
+        .find(|ancestor| ancestor.join(".git").exists())
+        .unwrap_or(folder)
+}
+
+/// Expands only the folders leading to a nested open document.
+pub(super) fn reveal_document_in_tree(
+    tree: &FileTree,
+    document_path: &Path,
+    collapsed_paths: &mut HashSet<PathBuf>,
+) {
+    let document_path = comparable_document_path(document_path);
+    let ancestors: HashSet<&Path> = document_path
+        .ancestors()
+        .skip(1)
+        .take_while(|ancestor| *ancestor != tree.root)
+        .collect();
+    if ancestors.is_empty() || !document_path.starts_with(&tree.root) {
+        return;
+    }
+    for entry in &tree.entries {
+        if entry.kind != FileTreeEntryKind::Directory {
+            continue;
+        }
+        if ancestors.contains(entry.path.as_path()) {
+            collapsed_paths.remove(&entry.path);
+        } else {
+            collapsed_paths.insert(entry.path.clone());
+        }
+    }
+}
+
+/// The page a folder opens on, as documentation readers do.
+pub(super) fn folder_landing_page(root: &Path) -> Option<PathBuf> {
+    ["README.md", "readme.md", "Readme.md", "index.md"]
+        .iter()
+        .map(|name| root.join(name))
+        .find(|path| path.is_file())
 }
 
 pub(super) fn scan_result_matches_workspace(requested_root: &Path, current_root: &Path) -> bool {
