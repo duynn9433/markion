@@ -1171,6 +1171,8 @@ pub struct ThemeTypography {
     pub heading_rule: bool,
     /// Draw inline code in the theme's text colour instead of the accent.
     pub plain_inline_code: bool,
+    /// Space above a heading as a multiple of the body size.
+    pub heading_space: Option<f32>,
 }
 
 impl ThemeTypography {
@@ -1385,6 +1387,8 @@ pub fn builtin_theme_definitions() -> Vec<ThemeDefinition> {
         ),
         typora_light_theme(),
         typora_dark_theme(),
+        read_light_theme(),
+        read_dark_theme(),
     ]
 }
 
@@ -1404,6 +1408,48 @@ fn typora_typography() -> ThemeTypography {
         quote_scale: Some(1.0),
         heading_rule: true,
         plain_inline_code: true,
+        heading_space: None,
+    }
+}
+
+/// Roomy documentation layout in the style of the Read.md reader.
+fn read_typography() -> ThemeTypography {
+    ThemeTypography {
+        body_line_height: Some(1.6),
+        heading_scale: Some([2.0, 1.5, 1.25, 1.0, 0.875, 0.85]),
+        heading_line_height: Some(1.25),
+        code_scale: Some(0.85),
+        table_scale: Some(1.0),
+        quote_scale: Some(1.0),
+        heading_rule: true,
+        plain_inline_code: true,
+        heading_space: Some(1.5),
+    }
+}
+
+fn read_light_theme() -> ThemeDefinition {
+    ThemeDefinition {
+        typography: read_typography(),
+        ..ThemeDefinition::palette(
+            "Read Light",
+            false,
+            ThemeColors::new(
+                0xf6f8fa, 0xf6f8fa, 0xffffff, 0x1f2328, 0x59636e, 0xd1d9e0, 0xe2e8f0, 0x0969da,
+            ),
+        )
+    }
+}
+
+fn read_dark_theme() -> ThemeDefinition {
+    ThemeDefinition {
+        typography: read_typography(),
+        ..ThemeDefinition::palette(
+            "Read Dark",
+            true,
+            ThemeColors::new(
+                0x1c1e22, 0x1c1e22, 0x0d1117, 0xe6edf3, 0x9198a1, 0x30363d, 0x2d3037, 0x4493f8,
+            ),
+        )
     }
 }
 

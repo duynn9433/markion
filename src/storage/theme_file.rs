@@ -57,6 +57,7 @@ fn default_colors() -> ThemeColors {
 /// quote_scale = 1.0
 /// heading_rule = true
 /// plain_inline_code = true
+/// heading_space = 1.5
 /// ```
 #[derive(Serialize, Deserialize)]
 struct ThemeFile {
@@ -200,6 +201,8 @@ struct ThemeTypographyFile {
     heading_rule: bool,
     #[serde(default)]
     plain_inline_code: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    heading_space: Option<f32>,
 }
 
 impl ThemeTypographyFile {
@@ -218,6 +221,7 @@ impl ThemeTypographyFile {
             quote_scale: positive_ratio(typography.quote_scale),
             heading_rule: typography.heading_rule,
             plain_inline_code: typography.plain_inline_code,
+            heading_space: positive_ratio(typography.heading_space),
         }
     }
 
@@ -236,6 +240,7 @@ impl ThemeTypographyFile {
             quote_scale: positive_ratio(self.quote_scale),
             heading_rule: self.heading_rule,
             plain_inline_code: self.plain_inline_code,
+            heading_space: positive_ratio(self.heading_space),
         }
     }
 }

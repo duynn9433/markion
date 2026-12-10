@@ -4934,6 +4934,12 @@ fn visual_block_content_view(
             div()
                 .mt_2()
                 .mb_2()
+                .when_some(
+                    typography.heading_spacing(heading_size),
+                    |heading, (above, below, under)| {
+                        heading.mt(px(above)).mb(px(below)).pb(px(under))
+                    },
+                )
                 .when(typography.heading_has_rule((*level).into()), |heading| {
                     heading.border_b_1().border_color(app.palette().border)
                 })
@@ -9776,6 +9782,12 @@ pub(super) fn preview_block_view(
             div()
                 .mt_2()
                 .mb_2()
+                .when_some(
+                    typography.heading_spacing(heading_size),
+                    |heading, (above, below, under)| {
+                        heading.mt(px(above)).mb(px(below)).pb(px(under))
+                    },
+                )
                 .when(typography.heading_has_rule((*level).into()), |heading| {
                     heading.border_b_1().border_color(app.palette().border)
                 })

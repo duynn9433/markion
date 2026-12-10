@@ -34354,3 +34354,20 @@ fn preview_renders_nested_blockquote_children_table_footnotes_and_superscript_fo
         "Visual Edit table should render"
     );
 }
+
+#[test]
+fn read_themes_give_headings_more_room() {
+    let theme = markion::builtin_theme_definitions()
+        .into_iter()
+        .find(|theme| theme.name == "Read Dark")
+        .expect("built-in Read Dark theme");
+    let themed = DocumentTypographyMetrics::new_with_theme(14, 16, 12, None, 100, theme.typography);
+    assert_eq!(themed.heading_spacing(32.), Some((24., 16., 32. * 0.3)));
+    assert_eq!(
+        DocumentTypographyMetrics::new(14, 16, 12).heading_spacing(32.),
+        None
+    );
+
+    let restored = parse_theme_definition(&render_theme_definition(&theme)).unwrap();
+    assert_eq!(restored.typography, theme.typography);
+}

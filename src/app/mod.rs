@@ -2726,6 +2726,15 @@ impl DocumentTypographyMetrics {
         font_size * ratio * self.line_spacing_scale
     }
 
+    /// Space above, below, and under the text of a heading, when the active
+    /// theme asks for roomier headings than the built-in spacing.
+    pub(super) fn heading_spacing(self, font_size: f32) -> Option<(f32, f32, f32)> {
+        self.style.heading_space.map(|ratio| {
+            let above = ratio * self.rendered_font_size;
+            (above, above * 2. / 3., font_size * 0.3)
+        })
+    }
+
     /// Whether the active theme draws a rule under this heading level.
     pub(super) fn heading_has_rule(self, level: u32) -> bool {
         self.style.heading_rule && level <= 2
