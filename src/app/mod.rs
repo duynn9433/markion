@@ -2530,6 +2530,39 @@ const PANE_INNER_PADDING: f32 = 9.;
 const PREVIEW_SCROLLBAR_SAFE_RIGHT_PADDING: f32 =
     PANE_INNER_PADDING + PANE_SCROLLBAR_RESERVED_WIDTH;
 const SIDEBAR_COMPACT_PADDING: f32 = 2.5;
+
+/// Sizes shared by every sidebar row (file tree, name editor, outline).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct SidebarStyle {
+    roomy: bool,
+    padding: f32,
+    font_size: f32,
+    line_height: f32,
+    row_padding: f32,
+    row_gap: f32,
+    indent: f32,
+}
+
+impl SidebarStyle {
+    const COMPACT: Self = Self {
+        roomy: false,
+        padding: SIDEBAR_COMPACT_PADDING,
+        font_size: 12.,
+        line_height: 17.,
+        row_padding: 1.,
+        row_gap: 0.,
+        indent: 12.,
+    };
+    const ROOMY: Self = Self {
+        roomy: true,
+        padding: 8.,
+        font_size: 13.5,
+        line_height: 20.,
+        row_padding: 4.,
+        row_gap: 2.,
+        indent: 16.,
+    };
+}
 const SIDEBAR_TAB_CONTENT_GAP: f32 = 4.;
 const OUTLINE_ROW_VERTICAL_PADDING: f32 = 1.;
 const OUTLINE_ROW_LINE_HEIGHT: f32 = 17.;

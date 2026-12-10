@@ -1173,6 +1173,8 @@ pub struct ThemeTypography {
     pub plain_inline_code: bool,
     /// Space above a heading as a multiple of the body size.
     pub heading_space: Option<f32>,
+    /// Taller sidebar rows with disclosure chevrons and change dots.
+    pub roomy_sidebar: bool,
 }
 
 impl ThemeTypography {
@@ -1409,6 +1411,7 @@ fn typora_typography() -> ThemeTypography {
         heading_rule: true,
         plain_inline_code: true,
         heading_space: None,
+        roomy_sidebar: false,
     }
 }
 
@@ -1424,6 +1427,7 @@ fn read_typography() -> ThemeTypography {
         heading_rule: true,
         plain_inline_code: true,
         heading_space: Some(1.5),
+        roomy_sidebar: true,
     }
 }
 

@@ -2668,6 +2668,14 @@ impl MarkionApp {
             .unwrap_or(fallback)
     }
 
+    pub(super) fn sidebar_style(&self) -> SidebarStyle {
+        if self.theme_typography.roomy_sidebar {
+            SidebarStyle::ROOMY
+        } else {
+            SidebarStyle::COMPACT
+        }
+    }
+
     pub(super) fn palette(&self) -> ThemePalette {
         self.theme_palette
     }

@@ -58,6 +58,7 @@ fn default_colors() -> ThemeColors {
 /// heading_rule = true
 /// plain_inline_code = true
 /// heading_space = 1.5
+/// roomy_sidebar = true
 /// ```
 #[derive(Serialize, Deserialize)]
 struct ThemeFile {
@@ -203,6 +204,8 @@ struct ThemeTypographyFile {
     plain_inline_code: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     heading_space: Option<f32>,
+    #[serde(default)]
+    roomy_sidebar: bool,
 }
 
 impl ThemeTypographyFile {
@@ -222,6 +225,7 @@ impl ThemeTypographyFile {
             heading_rule: typography.heading_rule,
             plain_inline_code: typography.plain_inline_code,
             heading_space: positive_ratio(typography.heading_space),
+            roomy_sidebar: typography.roomy_sidebar,
         }
     }
 
@@ -241,6 +245,7 @@ impl ThemeTypographyFile {
             heading_rule: self.heading_rule,
             plain_inline_code: self.plain_inline_code,
             heading_space: positive_ratio(self.heading_space),
+            roomy_sidebar: self.roomy_sidebar,
         }
     }
 }

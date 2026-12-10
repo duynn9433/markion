@@ -3794,16 +3794,17 @@ fn name_editor_row_view(
 ) -> Div {
     let palette = app.chrome_item_palette(app.palette());
     let text_color = palette.active_text;
+    let style = app.sidebar_style();
     div()
-        .ml(px(depth as f32 * 12.))
+        .ml(px(depth as f32 * style.indent))
         .w_full()
         .min_w(px(tree_content_width))
         .px_2()
-        .py(px(1.))
+        .py(px(style.row_padding))
         .rounded_md()
         .bg(palette.active_bg)
-        .text_size(px(12.))
-        .line_height(px(17.))
+        .text_size(px(style.font_size))
+        .line_height(px(style.line_height))
         .text_color(text_color)
         .flex()
         .items_center()
@@ -3869,10 +3870,29 @@ fn file_tree_rows(
     tree_content_width: f32,
 ) -> Vec<AnyElement> {
     let palette = app.chrome_item_palette(app.palette());
+    let style = app.sidebar_style();
     let app_entity = cx.entity();
     let pending = app.pending_name_input.as_ref();
     let drag_enabled = pending.is_none();
     let mut rows: Vec<AnyElement> = Vec::with_capacity(entries.len() + 1);
+    let git = app
+        .git_ui
+        .snapshot
+        .as_ref()
+        .filter(|details| details.workspace == app.workspace_root);
+    // Folders holding a change get the same dot as the changed file.
+    let changed_folders: HashSet<PathBuf> = git
+        .filter(|_| style.roomy)
+        .map(|details| {
+            details
+                .decorations
+                .keys()
+                .flat_map(|path| path.ancestors().skip(1))
+                .filter(|folder| !folder.as_os_str().is_empty())
+                .map(|folder| details.identity.worktree_root.join(folder))
+                .collect()
+        })
+        .unwrap_or_default();
 
     for entry in entries {
         let is_rename_target = pending.map_or(false, |p| {
@@ -3892,24 +3912,26 @@ fn file_tree_rows(
             file_tree_entry_row(
                 &app_entity,
                 &palette,
+                style,
                 entry,
                 active_path,
                 selected_path,
                 &app.collapsed_tree_paths,
                 tree_content_width,
                 drag_enabled,
-                app.git_ui
-                    .snapshot
-                    .as_ref()
-                    .filter(|details| details.workspace == app.workspace_root)
-                    .and_then(|details| {
-                        entry
-                            .path
-                            .strip_prefix(&details.identity.worktree_root)
-                            .ok()
-                            .and_then(|relative| details.decorations.get(relative))
-                    })
-                    .cloned(),
+                git.and_then(|details| {
+                    entry
+                        .path
+                        .strip_prefix(&details.identity.worktree_root)
+                        .ok()
+                        .and_then(|relative| details.decorations.get(relative))
+                })
+                .cloned()
+                .or_else(|| {
+                    changed_folders
+                        .contains(&entry.path)
+                        .then(|| "M".to_string())
+                }),
             )
             .into_any_element(),
         );
@@ -3937,6 +3959,8 @@ fn file_tree_rows(
     rows
 }
 
+const TREE_DISCLOSURE_WIDTH: f32 = 14.;
+
 /// One normal (non-editing) file-tree row: indentation, icon, label, and the
 /// left/right click handlers. Extracted from the old inline closure so the
 /// editor row can be interleaved in `file_tree_rows`.
@@ -3944,6 +3968,7 @@ fn file_tree_rows(
 fn file_tree_entry_row(
     app_entity: &Entity<MarkionApp>,
     palette: &ThemePalette,
+    sidebar: SidebarStyle,
     entry: &FileTreeEntry,
     active_path: &Option<PathBuf>,
     selected_path: &Option<PathBuf>,
@@ -3983,27 +4008,60 @@ fn file_tree_entry_row(
     };
     let text_color = if is_active || is_selected {
         palette.active_text
-    } else if clickable {
+    } else if clickable || sidebar.roomy {
         palette.text
     } else {
         palette.muted
     };
     let drop_highlight = palette.active_bg;
     let row_id = entry.path.to_string_lossy().into_owned();
+    let icon_color = if sidebar.roomy && !is_active {
+        palette.muted
+    } else {
+        text_color
+    };
+    let folder_color = if sidebar.roomy {
+        icon_color
+    } else {
+        palette.active_text
+    };
+    let disclosure = sidebar.roomy.then(|| {
+        let slot = div().w(px(TREE_DISCLOSURE_WIDTH)).flex_none();
+        if entry.kind != FileTreeEntryKind::Directory {
+            return slot;
+        }
+        slot.child(crate::ui::icon::icon(
+            if is_collapsed {
+                crate::ui::icon::Icon::ChevronRight
+            } else {
+                crate::ui::icon::Icon::ChevronDown
+            },
+            TREE_DISCLOSURE_WIDTH,
+            palette.muted,
+        ))
+    });
 
     div()
         .id(SharedString::from(format!("file-tree-row:{row_id}")))
         .debug_selector(move || format!("file-tree-row:{row_id}"))
-        .mb(px(0.))
-        .ml(px(entry.depth as f32 * 12.))
+        .mb(px(sidebar.row_gap))
         .w_full()
         .min_w(px(tree_content_width))
         .px_2()
-        .py(px(1.))
+        .py(px(sidebar.row_padding))
+        // Roomy rows indent their content so the highlight spans the panel.
+        .map(|row| {
+            let indent = entry.depth as f32 * sidebar.indent;
+            if sidebar.roomy {
+                row.pl(px(8. + indent))
+            } else {
+                row.ml(px(indent))
+            }
+        })
         .rounded_md()
         .bg(bg)
-        .text_size(px(12.))
-        .line_height(px(17.))
+        .text_size(px(sidebar.font_size))
+        .line_height(px(sidebar.line_height))
         .text_color(text_color)
         .cursor_pointer()
         .hover(move |style| {
@@ -4019,11 +4077,12 @@ fn file_tree_entry_row(
                 .items_center()
                 .gap_2()
                 .min_w_0()
+                .children(disclosure)
                 .child(crate::ui::icon::file_tree_icon(
                     icon_kind,
                     !is_collapsed,
-                    text_color,
-                    palette.active_text,
+                    icon_color,
+                    folder_color,
                 ))
                 .child(
                     div()
@@ -4033,12 +4092,24 @@ fn file_tree_entry_row(
                         .child(entry.name.clone()),
                 )
                 .when_some(git_decoration, |row, status| {
-                    row.child(
-                        div()
-                            .text_size(px(10.))
-                            .text_color(palette.muted)
-                            .child(status),
-                    )
+                    // Conflicts keep their status letters; a dot would hide them.
+                    let conflict = status.contains('U') || status == "AA" || status == "DD";
+                    if sidebar.roomy && !conflict {
+                        row.child(
+                            div()
+                                .size(px(7.))
+                                .flex_none()
+                                .rounded_full()
+                                .bg(palette.active_text),
+                        )
+                    } else {
+                        row.child(
+                            div()
+                                .text_size(px(10.))
+                                .text_color(palette.muted)
+                                .child(status),
+                        )
+                    }
                 }),
         )
         .when(drag_enabled, |row| {
@@ -4140,7 +4211,8 @@ pub(super) fn file_tree_panel_body(app: &MarkionApp, cx: &mut Context<MarkionApp
         })
         .unwrap_or_default();
     let hidden_entries = total_entries.saturating_sub(entries.len());
-    let tree_content_width = file_tree_content_width(&entries);
+    let sidebar = app.sidebar_style();
+    let tree_content_width = sidebar_tree_content_width(&entries, sidebar);
     let background_app_entity = app_entity.clone();
     let header_drop_entity = app_entity.clone();
     let pad_drop_entity = app_entity.clone();
@@ -4208,6 +4280,12 @@ pub(super) fn file_tree_panel_body(app: &MarkionApp, cx: &mut Context<MarkionApp
                                 .rounded_md()
                                 .text_size(px(13.))
                                 .text_color(palette.text)
+                                .when(sidebar.roomy, |header| {
+                                    header
+                                        .text_size(px(12.))
+                                        .font_weight(FontWeight::BOLD)
+                                        .text_color(palette.muted)
+                                })
                                 .hover(move |style| style.bg(drop_highlight))
                                 // Keep workspace-row close_menu from eating the toggle
                                 // mouse-down when the switcher is already open (otherwise
@@ -4417,9 +4495,24 @@ pub(super) fn file_tree_entry_matches_query(
 }
 
 pub(super) fn file_tree_content_width(entries: &[FileTreeEntry]) -> f32 {
+    sidebar_tree_content_width(entries, SidebarStyle::COMPACT)
+}
+
+fn sidebar_tree_content_width(entries: &[FileTreeEntry], style: SidebarStyle) -> f32 {
+    let text_scale = style.font_size / SidebarStyle::COMPACT.font_size;
+    let disclosure = if style.roomy {
+        TREE_DISCLOSURE_WIDTH + 8.
+    } else {
+        0.
+    };
     entries
         .iter()
-        .map(|entry| entry.depth as f32 * 12. + 34. + estimate_file_tree_text_width(&entry.name))
+        .map(|entry| {
+            entry.depth as f32 * style.indent
+                + 34.
+                + disclosure
+                + estimate_file_tree_text_width(&entry.name) * text_scale
+        })
         .fold(1., f32::max)
         + PANE_SCROLLBAR_RESERVED_WIDTH
 }
@@ -4479,6 +4572,7 @@ pub(super) fn reveal_in_system_file_manager(path: &Path, select_file: bool) -> i
 }
 
 pub(super) fn outline_panel_body(app: &MarkionApp, cx: &mut Context<MarkionApp>) -> Div {
+    let sidebar = app.sidebar_style();
     let palette = app.palette();
     let item_palette = app.chrome_item_palette(palette);
     let tab = app.active_tab();
@@ -4571,8 +4665,8 @@ pub(super) fn outline_panel_body(app: &MarkionApp, cx: &mut Context<MarkionApp>)
 
                         div()
                             .debug_selector(move || format!("outline-heading-row-{index}"))
-                            .mb(px(OUTLINE_ROW_GAP))
-                            .ml(px((heading.level.saturating_sub(1) as f32) * 12.))
+                            .mb(px(OUTLINE_ROW_GAP + sidebar.row_gap))
+                            .ml(px((heading.level.saturating_sub(1) as f32) * sidebar.indent))
                             .w_full()
                             .px_2()
                             .py(px(OUTLINE_ROW_VERTICAL_PADDING))
@@ -4580,8 +4674,12 @@ pub(super) fn outline_panel_body(app: &MarkionApp, cx: &mut Context<MarkionApp>)
                             .items_center()
                             .rounded_md()
                             .bg(background)
-                            .text_size(px(12.))
+                            .text_size(px(sidebar.font_size))
                             .line_height(px(OUTLINE_ROW_LINE_HEIGHT))
+                            .when(sidebar.roomy, |row| {
+                                row.py(px(sidebar.row_padding))
+                                    .line_height(px(sidebar.line_height))
+                            })
                             .text_color(text_color)
                             .hover(move |style| style.bg(item_palette.active_bg))
                             .child(disclosure)
@@ -4683,7 +4781,7 @@ fn sidebar_panel_view(
         .w(px(sidebar_width))
         .min_h_0()
         .flex_shrink_0()
-        .p(px(SIDEBAR_COMPACT_PADDING))
+        .p(px(app.sidebar_style().padding))
         .when(right_outline, |style| style.border_l_1())
         .when(!right_outline, |style| style.border_r_1())
         .border_color(palette.border)
@@ -4713,7 +4811,7 @@ fn sidebar_panel_view(
                             .py_1()
                             .rounded_md()
                             .bg(files_bg)
-                            .text_size(px(12.))
+                            .text_size(px(app.sidebar_style().font_size))
                             .text_color(files_text)
                             .cursor_pointer()
                             .hover(move |style| style.bg(hover_bg))
@@ -4737,7 +4835,7 @@ fn sidebar_panel_view(
                             .py_1()
                             .rounded_md()
                             .bg(outline_bg)
-                            .text_size(px(12.))
+                            .text_size(px(app.sidebar_style().font_size))
                             .text_color(outline_text)
                             .cursor_pointer()
                             .hover(move |style| style.bg(hover_bg))
