@@ -10745,6 +10745,7 @@ Intro.
             code_long_line_wrap: false,
             visual_code_folding: true,
             code_font_size: Some(16),
+            official_mermaid: false,
             preview_adaptive_width: true,
             editor_font_size: 18,
             rendered_font_size: 20,
