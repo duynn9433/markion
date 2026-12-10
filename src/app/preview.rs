@@ -676,6 +676,25 @@ const PREVIEW_LINK_COLOR: u32 = 0x2563eb;
 const PREVIEW_SELECTION_COLOR: u32 = 0x2563eb30;
 const PREVIEW_INLINE_CODE_COLOR: u32 = 0xdb2777;
 const PREVIEW_INLINE_CODE_BG: u32 = 0x64748b26;
+
+thread_local! {
+    /// Inline-code text colour of the active theme. The highlight builders are
+    /// pure functions of a span, so theme selection publishes the colour here.
+    static INLINE_CODE_COLOR: std::cell::Cell<u32> =
+        const { std::cell::Cell::new(PREVIEW_INLINE_CODE_COLOR) };
+}
+
+pub(super) fn publish_inline_code_color(theme: &ThemeDefinition) {
+    INLINE_CODE_COLOR.set(if theme.typography.plain_inline_code {
+        theme.colors.text
+    } else {
+        PREVIEW_INLINE_CODE_COLOR
+    });
+}
+
+fn inline_code_color() -> u32 {
+    INLINE_CODE_COLOR.get()
+}
 const PREVIEW_HIGHLIGHT_BG: u32 = 0xfde04766;
 const PREVIEW_SUPER_SUB_COLOR: u32 = 0x64748b;
 
@@ -2169,7 +2188,7 @@ pub(super) fn rich_text_element(
         }
         if span.style.code {
             style.background_color = Some(rgba(PREVIEW_INLINE_CODE_BG).into());
-            style.color = Some(rgb(PREVIEW_INLINE_CODE_COLOR).into());
+            style.color = Some(rgb(inline_code_color()).into());
             styled = true;
         }
         if span.style.highlight {
@@ -2422,7 +2441,7 @@ fn preview_span_highlight(span: &InlineSpan) -> Option<HighlightStyle> {
     }
     if span.style.code {
         style.background_color = Some(rgba(PREVIEW_INLINE_CODE_BG).into());
-        style.color = Some(rgb(PREVIEW_INLINE_CODE_COLOR).into());
+        style.color = Some(rgb(inline_code_color()).into());
         styled = true;
     }
     if span.style.highlight {
@@ -2561,7 +2580,7 @@ fn visual_inline_text_metrics(
     match &block.kind {
         VisualBlockKind::Heading { level } => {
             let size = typography.heading_font_size((*level).into());
-            (size, typography.text_line_height(size))
+            (size, typography.heading_line_height(size))
         }
         VisualBlockKind::BlockQuote => (typography.quote_font_size, typography.quote_line_height),
         VisualBlockKind::ListItem { .. } => {
@@ -2719,7 +2738,7 @@ pub(super) fn rich_text_with_math_element(
                 MathCacheEntry::Pending | MathCacheEntry::Error(_) => {
                     let local_len = span.text.len();
                     let mut style = HighlightStyle {
-                        color: Some(rgb(PREVIEW_INLINE_CODE_COLOR).into()),
+                        color: Some(rgb(inline_code_color()).into()),
                         background_color: Some(rgba(PREVIEW_INLINE_CODE_BG).into()),
                         ..Default::default()
                     };
@@ -3059,7 +3078,7 @@ pub(super) fn visual_highlight_style(
     }
     if inline_style.code {
         style.background_color = Some(rgba(PREVIEW_INLINE_CODE_BG).into());
-        style.color = Some(rgb(PREVIEW_INLINE_CODE_COLOR).into());
+        style.color = Some(rgb(inline_code_color()).into());
         styled = true;
     }
     if inline_style.highlight {
@@ -3186,7 +3205,7 @@ pub(super) fn visual_projection_highlights(
         .filter_map(|span| {
             let style = if span.source {
                 Some(HighlightStyle {
-                    color: Some(rgb(PREVIEW_INLINE_CODE_COLOR).into()),
+                    color: Some(rgb(inline_code_color()).into()),
                     background_color: Some(rgba(PREVIEW_INLINE_CODE_BG).into()),
                     ..Default::default()
                 })
@@ -3964,7 +3983,7 @@ pub(super) fn visual_text_with_math_element(
         let visible = &projection.text[segment.display_range.clone()];
         let style = if projected_span.source {
             Some(HighlightStyle {
-                color: Some(rgb(PREVIEW_INLINE_CODE_COLOR).into()),
+                color: Some(rgb(inline_code_color()).into()),
                 background_color: Some(rgba(PREVIEW_INLINE_CODE_BG).into()),
                 ..Default::default()
             })
@@ -4915,8 +4934,11 @@ fn visual_block_content_view(
             div()
                 .mt_2()
                 .mb_2()
+                .when(typography.heading_has_rule((*level).into()), |heading| {
+                    heading.border_b_1().border_color(app.palette().border)
+                })
                 .text_size(size)
-                .line_height(px(typography.text_line_height(heading_size)))
+                .line_height(px(typography.heading_line_height(heading_size)))
                 .font_weight(FontWeight::BOLD)
                 .child(visual_text_with_math_element(
                     block,
@@ -5075,7 +5097,7 @@ fn visual_block_content_view(
             .pl_3()
             .border_l_1()
             .border_color(rgb(0x94a3b8))
-            .text_color(rgb(0x475569))
+            .text_color(app.palette().quote_text)
             .text_size(px(typography.quote_font_size))
             .line_height(px(typography.quote_line_height))
             .child(visual_text_with_math_element(
@@ -5474,7 +5496,7 @@ fn visual_block_content_view(
             .pl_3()
             .pt(px(padding_top))
             .pb(px(padding_bottom))
-            .text_color(rgb(0x475569));
+            .text_color(app.palette().quote_text);
         // Alert groups carry the callout accent rule and tint on every row so
         // the title and body read as one card, like the preview callout.
         match quote.alert {
@@ -9754,8 +9776,11 @@ pub(super) fn preview_block_view(
             div()
                 .mt_2()
                 .mb_2()
+                .when(typography.heading_has_rule((*level).into()), |heading| {
+                    heading.border_b_1().border_color(app.palette().border)
+                })
                 .text_size(size)
-                .line_height(px(typography.text_line_height(heading_size)))
+                .line_height(px(typography.heading_line_height(heading_size)))
                 .font_weight(gpui::FontWeight::BOLD)
                 .child(rich_text_with_math_element(
                     app,
@@ -9765,7 +9790,7 @@ pub(super) fn preview_block_view(
                     PreviewTextRunId::Body,
                     display_scale,
                     heading_size,
-                    typography.text_line_height(heading_size),
+                    typography.heading_line_height(heading_size),
                     TableAlignment::Default,
                     document_dir,
                     cx,
@@ -9924,7 +9949,7 @@ pub(super) fn preview_block_view(
                     }
                     PreviewBlock::Heading { level, text, .. } => {
                         let heading_size = typography.heading_font_size((*level).into());
-                        let heading_line_height = typography.text_line_height(heading_size);
+                        let heading_line_height = typography.heading_line_height(heading_size);
                         container = container.child(
                             div()
                                 .debug_selector(move || {
@@ -10146,7 +10171,7 @@ pub(super) fn preview_block_view(
             }
             let quote = div()
                 .mb_3()
-                .text_color(rgb(0x475569))
+                .text_color(app.palette().quote_text)
                 .text_size(px(typography.quote_font_size))
                 .line_height(px(typography.quote_line_height));
             match alert {

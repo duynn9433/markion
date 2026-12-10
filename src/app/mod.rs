@@ -52,31 +52,31 @@ use markion::{
     RecoveryInventoryEntry, RecoverySourceState, RichText, SYSTEM_UI_FONT_FAMILY, SearchMatchRange,
     SearchOptions, SearchPattern, SessionLayout, SessionState, ShortcutCategory, ShortcutPlatform,
     SidebarTab, SlashCommand, SlashQuery, StartupBehavior, TableAlignment, TableEdit,
-    TableStructureEdit, ThemeColors, ThemeDefinition, ThemeFonts, ViewMode, VisualBlock,
-    VisualBlockEditor, VisualBlockId, VisualBlockKind, VisualCaretAffinity, VisualEditorField,
-    VisualEditorFieldKind, VisualHtmlImage, VisualNavigationTarget, VisualProjection,
-    VisualQuoteGroupEdge, VisualSourceIslandKind, WorkspaceSnapshot, adjacent_reorder_target,
-    authored_table_column_percents, auto_pair_action, backend_status_msg, block_can_reorder_at,
-    block_can_transform_at, build_image_application_plan, build_publishing_snapshot,
-    build_visual_projection, build_visual_projection_with_marked_range, builtin_diagram_registry,
-    builtin_theme_definitions, bundled_resource_path, check_path_state, clamp_image_width_percent,
-    data_uri_payload_ranges, default_git_sync_policy_path, default_preferences_path,
-    default_recovery_dir, default_session_path, default_themes_dir, delete_block,
-    delete_recovery_file, diagram_backend_id, document_kind_for_path, duplicate_block,
-    elided_payload_token, emoji_confirm_replacement, emoji_query_at, emoji_shortcodes_matching,
-    equal_column_percents, highlight_code, highlight_source_document, html_preview_parts,
-    html_preview_plain_text, html_table_column_weights, html_table_grid_line_end,
-    html_table_row_has_visible_header, image_extension_supported, inline_image_at, inline_link_at,
-    inspect_recovery_files, is_auto_pair_restricted_field, is_openable_text_path,
-    layout_rect_is_visible, list_theme_definitions, load_app_preferences, load_recovery_file,
-    load_session_state, markdown_reference, next_word_boundary, normalize_auto_save_delay_secs,
-    normalize_code_font_size, normalize_editor_font_size, normalize_heading_menu_max_level,
-    normalize_paragraph_spacing, normalize_rendered_font_size, organize_candidates, p0_t, p0_tf,
-    p1_t, p1_tf, pandoc_available, percents_from_flex_weights, previous_word_boundary,
-    read_document_source, redistribute_adjacent_column_percents, reorder_block,
-    resolve_font_family, resolve_html_img_display_size, save_app_preferences, save_session_state,
-    save_text_snapshot, save_theme_definition, serialize_html_anchor, serialize_inline_image,
-    serialize_inline_image_with_authored_label, serialize_inline_link,
+    TableStructureEdit, ThemeColors, ThemeDefinition, ThemeFonts, ThemeTypography, ViewMode,
+    VisualBlock, VisualBlockEditor, VisualBlockId, VisualBlockKind, VisualCaretAffinity,
+    VisualEditorField, VisualEditorFieldKind, VisualHtmlImage, VisualNavigationTarget,
+    VisualProjection, VisualQuoteGroupEdge, VisualSourceIslandKind, WorkspaceSnapshot,
+    adjacent_reorder_target, authored_table_column_percents, auto_pair_action, backend_status_msg,
+    block_can_reorder_at, block_can_transform_at, build_image_application_plan,
+    build_publishing_snapshot, build_visual_projection, build_visual_projection_with_marked_range,
+    builtin_diagram_registry, builtin_theme_definitions, bundled_resource_path, check_path_state,
+    clamp_image_width_percent, data_uri_payload_ranges, default_git_sync_policy_path,
+    default_preferences_path, default_recovery_dir, default_session_path, default_themes_dir,
+    delete_block, delete_recovery_file, diagram_backend_id, document_kind_for_path,
+    duplicate_block, elided_payload_token, emoji_confirm_replacement, emoji_query_at,
+    emoji_shortcodes_matching, equal_column_percents, highlight_code, highlight_source_document,
+    html_preview_parts, html_preview_plain_text, html_table_column_weights,
+    html_table_grid_line_end, html_table_row_has_visible_header, image_extension_supported,
+    inline_image_at, inline_link_at, inspect_recovery_files, is_auto_pair_restricted_field,
+    is_openable_text_path, layout_rect_is_visible, list_theme_definitions, load_app_preferences,
+    load_recovery_file, load_session_state, markdown_reference, next_word_boundary,
+    normalize_auto_save_delay_secs, normalize_code_font_size, normalize_editor_font_size,
+    normalize_heading_menu_max_level, normalize_paragraph_spacing, normalize_rendered_font_size,
+    organize_candidates, p0_t, p0_tf, p1_t, p1_tf, pandoc_available, percents_from_flex_weights,
+    previous_word_boundary, read_document_source, redistribute_adjacent_column_percents,
+    reorder_block, resolve_font_family, resolve_html_img_display_size, save_app_preferences,
+    save_session_state, save_text_snapshot, save_theme_definition, serialize_html_anchor,
+    serialize_inline_image, serialize_inline_image_with_authored_label, serialize_inline_link,
     serialize_inline_link_with_authored_label, shortcut_catalog, sidebar_tab_label,
     simple_html_anchor_at, slash_command_edit, slash_query_at, snap_image_width_percent, t,
     table_column_flex_weights, table_column_flex_weights_with_authored,
@@ -2313,6 +2313,8 @@ struct ThemePalette {
     surface_bg: Rgba,
     text: Rgba,
     muted: Rgba,
+    /// Block-quote body text.
+    quote_text: Rgba,
     border: Rgba,
     active_bg: Rgba,
     active_text: Rgba,
@@ -2475,12 +2477,21 @@ fn theme_palette_from_definition(theme: &ThemeDefinition) -> ThemePalette {
     let destructive_text =
         resolve_destructive_text([control_bg, control_hover_bg, table_header_bg], is_dark);
 
+    // Dark themes need their own muted colour: the fixed slate used by the
+    // light themes is unreadable on a dark surface.
+    let quote_text = if is_dark || theme.typography.plain_inline_code {
+        muted
+    } else {
+        rgb(0x475569)
+    };
+
     ThemePalette {
         app_bg,
         panel_bg,
         surface_bg,
         text,
         muted,
+        quote_text,
         border,
         active_bg,
         active_text,
@@ -2571,6 +2582,10 @@ pub(super) struct DocumentTypographyMetrics {
     pub(super) table_font_size: f32,
     pub(super) inline_math_font_size: f32,
     pub(super) display_math_font_size: f32,
+    /// Compiled heading and code proportions contributed by the active theme.
+    /// Kept `Copy`-friendly and pre-resolved so render code never re-derives
+    /// them per frame.
+    style: ThemeTypography,
 }
 
 impl DocumentTypographyMetrics {
@@ -2613,41 +2628,79 @@ impl DocumentTypographyMetrics {
         code_font_size: Option<u16>,
         line_spacing: u16,
     ) -> Self {
+        Self::new_with_theme(
+            editor_font_size,
+            rendered_font_size,
+            paragraph_spacing,
+            code_font_size,
+            line_spacing,
+            ThemeTypography::default(),
+        )
+    }
+
+    /// Full construction: user preferences, plus the active theme's optional
+    /// typography proportions. Every theme ratio falls back to the built-in
+    /// proportion when absent, so a colour-only theme renders exactly as
+    /// before.
+    pub(super) fn new_with_theme(
+        editor_font_size: u16,
+        rendered_font_size: u16,
+        paragraph_spacing: u16,
+        code_font_size: Option<u16>,
+        line_spacing: u16,
+        style: ThemeTypography,
+    ) -> Self {
         let editor_font_size = normalize_editor_font_size(editor_font_size as i64) as f32;
         let rendered_font_size = normalize_rendered_font_size(rendered_font_size as i64) as f32;
         let paragraph_spacing = normalize_paragraph_spacing(paragraph_spacing as i64) as f32;
         let line_spacing_scale = f32::from(normalize_line_spacing(line_spacing as i64)) / 100.;
         let rendered_scale = rendered_font_size / DEFAULT_RENDERED_FONT_SIZE as f32;
+        // Sizes and line heights without a theme ratio keep the historical
+        // values; a theme ratio is relative to the rendered body size.
+        let themed_size = |ratio: Option<f32>, default: f32| {
+            ratio.map_or(default * rendered_scale, |ratio| ratio * rendered_font_size)
+        };
+        let body_line = |default: f32, font_size: f32| {
+            style
+                .body_line_height
+                .map_or(default * rendered_scale, |ratio| ratio * font_size)
+                * line_spacing_scale
+        };
         let code_font_size = match code_font_size {
             Some(size) => normalize_code_font_size(size as i64) as f32,
-            None => 12. * rendered_scale,
+            None => themed_size(style.code_scale, 12.),
         };
         let code_line_height = code_font_size * (19. / 12.) * line_spacing_scale;
+        let quote_font_size = themed_size(style.quote_scale, 16.);
         Self {
             editor_font_size,
             editor_line_height: editor_font_size
                 * (EDITOR_LINE_HEIGHT / DEFAULT_EDITOR_FONT_SIZE as f32)
                 * line_spacing_scale,
             rendered_font_size,
-            preview_row_line_height: PREVIEW_LINE_HEIGHT * rendered_scale * line_spacing_scale,
-            paragraph_line_height: 24. * rendered_scale * line_spacing_scale,
+            preview_row_line_height: body_line(PREVIEW_LINE_HEIGHT, rendered_font_size),
+            paragraph_line_height: body_line(24., rendered_font_size),
             paragraph_spacing,
             line_spacing_scale,
-            list_line_height: 22. * rendered_scale * line_spacing_scale,
-            quote_font_size: 16. * rendered_scale,
-            quote_line_height: 23. * rendered_scale * line_spacing_scale,
+            list_line_height: body_line(22., rendered_font_size),
+            quote_font_size,
+            quote_line_height: body_line(23., quote_font_size),
             source_island_font_size: 13. * rendered_scale,
             source_island_line_height: 21. * rendered_scale * line_spacing_scale,
             code_font_size,
             code_line_height,
             small_font_size: 11. * rendered_scale,
-            table_font_size: 12. * rendered_scale,
+            table_font_size: themed_size(style.table_scale, 12.),
             inline_math_font_size: MATH_INLINE_FONT_SIZE * rendered_scale,
             display_math_font_size: MATH_DISPLAY_FONT_SIZE * rendered_scale,
+            style,
         }
     }
 
     pub(super) fn heading_font_size(self, level: u32) -> f32 {
+        if let Some(scale) = self.style.heading_scale_for(level) {
+            return scale * self.rendered_font_size;
+        }
         let default = match level {
             1 => 24.,
             2 => 20.,
@@ -2658,7 +2711,24 @@ impl DocumentTypographyMetrics {
     }
 
     pub(super) fn text_line_height(self, font_size: f32) -> f32 {
-        font_size * std::f32::consts::GOLDEN_RATIO * self.line_spacing_scale
+        let ratio = self
+            .style
+            .body_line_height
+            .unwrap_or(std::f32::consts::GOLDEN_RATIO);
+        font_size * ratio * self.line_spacing_scale
+    }
+
+    pub(super) fn heading_line_height(self, font_size: f32) -> f32 {
+        let ratio = self
+            .style
+            .heading_line_height
+            .unwrap_or(std::f32::consts::GOLDEN_RATIO);
+        font_size * ratio * self.line_spacing_scale
+    }
+
+    /// Whether the active theme draws a rule under this heading level.
+    pub(super) fn heading_has_rule(self, level: u32) -> bool {
+        self.style.heading_rule && level <= 2
     }
 
     pub(super) fn math_font_size(self, style: MathLayoutStyle) -> f32 {
@@ -2728,12 +2798,13 @@ pub(super) fn code_slot_font(family: &SharedString) -> Font {
 
 impl MarkionApp {
     pub(super) fn typography_metrics(&self) -> DocumentTypographyMetrics {
-        DocumentTypographyMetrics::new_with_line_spacing(
+        DocumentTypographyMetrics::new_with_theme(
             self.editor_font_size,
             self.rendered_font_size,
             self.paragraph_spacing,
             self.code_font_size,
             self.line_spacing,
+            self.theme_typography,
         )
     }
 
@@ -3420,6 +3491,9 @@ struct MarkionApp {
     /// Effective theme used for rendering and the swatch marker.
     selected_theme_name: String,
     theme_palette: ThemePalette,
+    /// Active theme's typography, kept beside the palette so metrics never
+    /// look the theme up during rendering.
+    theme_typography: ThemeTypography,
     /// Whether the in-app Preferences panel (theme + language picker +
     /// shortcut editor) is open.
     preferences_panel_open: bool,

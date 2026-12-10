@@ -161,6 +161,7 @@ impl MarkionApp {
                 rendered: Some("Georgia".to_string()),
                 code: Some("Consolas".to_string()),
             },
+            typography: ThemeTypography::default(),
         };
         let path = self.themes_dir.join("typewriter.toml");
         if let Err(err) = save_theme_definition(path, &sample) {

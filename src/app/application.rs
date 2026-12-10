@@ -310,6 +310,8 @@ impl MarkionApp {
         };
         let active_theme = Self::resolve_theme_definition(theme_name, &custom_themes);
         let theme_palette = theme_palette_from_definition(&active_theme);
+        let theme_typography = active_theme.typography;
+        publish_inline_code_color(&active_theme);
         let language = Language::from_code(&preferences.language);
         let app = Self {
             tabs: vec![initial_tab],
@@ -362,6 +364,7 @@ impl MarkionApp {
             themes_dir,
             selected_theme_name: active_theme.name,
             theme_palette,
+            theme_typography,
             preferences_panel_open: false,
             preferences_tab: PreferencesTab::default(),
             preferences_panel_focus: cx.focus_handle(),
@@ -2673,6 +2676,8 @@ impl MarkionApp {
         let resolved = Self::resolve_theme_definition(name.trim(), &self.custom_themes);
         self.theme = AppTheme::from_name(&resolved.name).unwrap_or(AppTheme::Paper);
         self.theme_palette = theme_palette_from_definition(&resolved);
+        self.theme_typography = resolved.typography;
+        publish_inline_code_color(&resolved);
         self.selected_theme_name = resolved.name;
     }
 
@@ -2696,11 +2701,13 @@ impl MarkionApp {
     }
 
     pub(super) fn apply_effective_theme(&mut self, name: &str) {
-        self.set_theme_selection(name);
-        // A new theme may carry different `[fonts]` contributions; re-resolve
-        // and invalidate typography only when an effective family changed.
+        // A new theme may carry different fonts or typography; invalidate
+        // measurements only when one of them actually changed.
         let previous_fonts = self.resolved_font_families.clone();
-        if self.recompute_resolved_font_families() != previous_fonts {
+        let previous_typography = self.theme_typography;
+        self.set_theme_selection(name);
+        let fonts_changed = self.recompute_resolved_font_families() != previous_fonts;
+        if fonts_changed || self.theme_typography != previous_typography {
             self.refresh_typography_measurements(true, true);
         }
     }

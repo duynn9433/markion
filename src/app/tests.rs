@@ -9,7 +9,9 @@ use gpui::{Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext, VisualTestC
 // Only test code in this module classifies file-tree entries by kind; import it
 // here (rather than in `mod.rs`) so non-test release builds stay warning-free
 // under `-D warnings`.
-use markion::{FileTreeFileKind, ThemeFonts, inline_image_at};
+use markion::{
+    FileTreeFileKind, ThemeFonts, inline_image_at, parse_theme_definition, render_theme_definition,
+};
 
 #[gpui::test]
 fn korean_language_switch_persists_without_changing_the_document(cx: &mut TestAppContext) {
@@ -15144,11 +15146,77 @@ fn custom_theme_palette_uses_definition_colors() {
             active_text: 0x717273,
         },
         fonts: ThemeFonts::default(),
+        typography: ThemeTypography::default(),
     };
     let palette = theme_palette_from_definition(&theme);
 
     assert_eq!(palette.app_bg, rgb(0x010203));
     assert_eq!(palette.active_text, rgb(0x717273));
+}
+
+#[test]
+fn theme_without_typography_keeps_the_built_in_proportions() {
+    let plain = DocumentTypographyMetrics::new(14, 14, 12);
+    let themed = DocumentTypographyMetrics::new_with_theme(
+        14,
+        14,
+        12,
+        None,
+        100,
+        ThemeTypography::default(),
+    );
+    assert_eq!(
+        plain, themed,
+        "a colour-only theme must not move any metric"
+    );
+}
+
+#[test]
+fn typora_theme_scales_headings_and_body_from_the_reading_size() {
+    let typora = builtin_theme_definitions()
+        .into_iter()
+        .find(|theme| theme.name == "Typora Light")
+        .expect("Typora Light is a built-in theme");
+    let at_16 = DocumentTypographyMetrics::new_with_theme(14, 16, 12, None, 100, typora.typography);
+    // h1..h4 follow 2.25/1.75/1.5/1.25 of the body size; h5/h6 equal the body.
+    assert_eq!(at_16.heading_font_size(1), 36.);
+    assert_eq!(at_16.heading_font_size(2), 28.);
+    assert_eq!(at_16.heading_font_size(3), 24.);
+    assert_eq!(at_16.heading_font_size(4), 20.);
+    assert_eq!(at_16.heading_font_size(5), 16.);
+    assert_eq!(at_16.heading_font_size(6), 16.);
+    assert!((at_16.paragraph_line_height - 16. * 1.6).abs() < 0.001);
+    assert!((at_16.code_font_size - 16. * 0.9).abs() < 0.001);
+
+    // Scaling the reading size scales the whole document, not just the body.
+    let at_20 = DocumentTypographyMetrics::new_with_theme(14, 20, 12, None, 100, typora.typography);
+    assert_eq!(at_20.heading_font_size(1), 45.);
+}
+
+#[test]
+fn theme_typography_round_trips_and_clamps_bad_values() {
+    let parsed = parse_theme_definition(
+        "name = \"T\"\n[typography]\nbody_line_height = 1.7\nheading_scale = [2.0, 1.5, 1.25, 1.0, 1.0, 1.0]\ncode_scale = 0.0\ntable_scale = 99.0\n",
+    )
+    .unwrap();
+    assert_eq!(parsed.typography.body_line_height, Some(1.7));
+    assert_eq!(parsed.typography.heading_scale_for(1), Some(2.0));
+    assert_eq!(parsed.typography.heading_scale_for(9), Some(1.0));
+    assert_eq!(
+        parsed.typography.code_scale, None,
+        "zero is treated as absent"
+    );
+    assert_eq!(
+        parsed.typography.table_scale,
+        Some(3.0),
+        "huge ratios are clamped"
+    );
+
+    let rendered = render_theme_definition(&parsed);
+    assert_eq!(parse_theme_definition(&rendered).unwrap(), parsed);
+
+    let bare = parse_theme_definition("name = \"Bare\"").unwrap();
+    assert_eq!(bare.typography, ThemeTypography::default());
 }
 
 #[gpui::test]

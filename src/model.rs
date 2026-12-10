@@ -1146,23 +1146,63 @@ pub struct ThemeFonts {
     pub code: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Optional proportions a theme may carry for rendered document typography.
+///
+/// Every field is a multiplier on the value derived from the user's
+/// rendered-document font size, so a theme re-proportions a document without
+/// overriding the user's size preferences. `None` keeps the built-in
+/// proportion for that element.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ThemeTypography {
+    /// Body line height as a multiple of the body font size.
+    pub body_line_height: Option<f32>,
+    /// Heading font size as a multiple of the body font size, per level 1-6.
+    /// Levels beyond the list use the last entry.
+    pub heading_scale: Option<[f32; 6]>,
+    /// Heading line height as a multiple of the heading font size.
+    pub heading_line_height: Option<f32>,
+    /// Fenced-code and inline-code font size as a multiple of the body size.
+    pub code_scale: Option<f32>,
+    /// Table cell font size as a multiple of the body size.
+    pub table_scale: Option<f32>,
+    /// Block-quote font size as a multiple of the body size.
+    pub quote_scale: Option<f32>,
+    /// Draw a thin rule under level 1 and 2 headings.
+    pub heading_rule: bool,
+    /// Draw inline code in the theme's text colour instead of the accent.
+    pub plain_inline_code: bool,
+}
+
+impl ThemeTypography {
+    /// Heading size multiplier for `level` (1-based), if the theme sets one.
+    pub fn heading_scale_for(&self, level: u32) -> Option<f32> {
+        self.heading_scale.map(|scales| {
+            let index = (level.max(1) as usize - 1).min(scales.len() - 1);
+            scales[index]
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct ThemeDefinition {
     pub name: String,
     pub is_dark: bool,
     pub colors: ThemeColors,
     pub fonts: ThemeFonts,
+    pub typography: ThemeTypography,
 }
 
 impl ThemeDefinition {
-    /// Constructor for color-only themes (no font contributions) so the
-    /// built-in catalog and sample-theme writer stay terse.
+    /// Constructor for color-only themes (no font or typography
+    /// contributions) so the built-in catalog and sample-theme writer stay
+    /// terse.
     pub fn palette(name: &str, is_dark: bool, colors: ThemeColors) -> Self {
         Self {
             name: name.to_string(),
             is_dark,
             colors,
             fonts: ThemeFonts::default(),
+            typography: ThemeTypography::default(),
         }
     }
 }
@@ -1343,7 +1383,55 @@ pub fn builtin_theme_definitions() -> Vec<ThemeDefinition> {
                 0xd5d6db, 0xe1e2e7, 0xcbccd1, 0x343b58, 0x6172b0, 0x9699a3, 0xe1e2e7, 0x34548a,
             ),
         ),
+        typora_light_theme(),
+        typora_dark_theme(),
     ]
+}
+
+/// Typography proportions measured from Typora's default GitHub-style
+/// theme, re-authored here as ratios. Heading multipliers follow that theme's
+/// h1-h6 sizes (2.25/1.75/1.5/1.25/1/1 em), body line height follows 1.6,
+/// table cells and code sized near the body size, block quotes slightly
+/// lightened by a muted colour. The values are design measurements, not
+/// copied stylesheet text.
+fn typora_typography() -> ThemeTypography {
+    ThemeTypography {
+        body_line_height: Some(1.6),
+        heading_scale: Some([2.25, 1.75, 1.5, 1.25, 1.0, 1.0]),
+        heading_line_height: Some(1.4),
+        code_scale: Some(0.9),
+        table_scale: Some(1.0),
+        quote_scale: Some(1.0),
+        heading_rule: true,
+        plain_inline_code: true,
+    }
+}
+
+/// Typora-like light view: white canvas, near-black body text, faint rules.
+fn typora_light_theme() -> ThemeDefinition {
+    ThemeDefinition {
+        name: "Typora Light".to_string(),
+        is_dark: false,
+        colors: ThemeColors::new(
+            0xfafafa, 0xfafafa, 0xffffff, 0x333333, 0x777777, 0xdfe2e5, 0xeaf3fc, 0x4183c4,
+        ),
+        fonts: ThemeFonts::default(),
+        typography: typora_typography(),
+    }
+}
+
+/// Typora-like dark view: Typora's own night theme palette with the same
+/// typography proportions.
+fn typora_dark_theme() -> ThemeDefinition {
+    ThemeDefinition {
+        name: "Typora Dark".to_string(),
+        is_dark: true,
+        colors: ThemeColors::new(
+            0x363b40, 0x2e3033, 0x3a3f45, 0xb8bfc6, 0x8a9198, 0x44484d, 0x2d4a6b, 0x4a89dc,
+        ),
+        fonts: ThemeFonts::default(),
+        typography: typora_typography(),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -47,6 +47,16 @@ fn default_colors() -> ThemeColors {
 ///
 /// [fonts]        # optional; every key optional
 /// rendered = "Georgia"
+///
+/// [typography]   # optional; every key optional
+/// body_line_height = 1.6
+/// heading_scale = [2.25, 1.75, 1.5, 1.25, 1.0, 1.0]
+/// heading_line_height = 1.4
+/// code_scale = 0.9
+/// table_scale = 1.0
+/// quote_scale = 1.0
+/// heading_rule = true
+/// plain_inline_code = true
 /// ```
 #[derive(Serialize, Deserialize)]
 struct ThemeFile {
@@ -57,6 +67,8 @@ struct ThemeFile {
     colors: ThemeColorsFile,
     #[serde(default)]
     fonts: ThemeFontsFile,
+    #[serde(default)]
+    typography: ThemeTypographyFile,
 }
 
 /// TOML `[colors]` sub-table. Every key defaults so partial files load.
@@ -168,6 +180,81 @@ fn normalize_theme_font(value: Option<&str>) -> Option<String> {
     crate::model::normalize_font_family(value)
 }
 
+/// TOML `[typography]` sub-table. Every key is optional and absent keys keep
+/// the built-in proportion for that element.
+#[derive(Serialize, Deserialize, Default)]
+struct ThemeTypographyFile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    body_line_height: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    heading_scale: Option<[f32; 6]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    heading_line_height: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    code_scale: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    table_scale: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quote_scale: Option<f32>,
+    #[serde(default)]
+    heading_rule: bool,
+    #[serde(default)]
+    plain_inline_code: bool,
+}
+
+impl ThemeTypographyFile {
+    fn from_model(typography: &crate::model::ThemeTypography) -> Self {
+        Self {
+            body_line_height: positive_ratio(typography.body_line_height),
+            heading_scale: typography.heading_scale.map(|mut scales| {
+                for scale in &mut scales {
+                    *scale = sane_ratio(*scale);
+                }
+                scales
+            }),
+            heading_line_height: positive_ratio(typography.heading_line_height),
+            code_scale: positive_ratio(typography.code_scale),
+            table_scale: positive_ratio(typography.table_scale),
+            quote_scale: positive_ratio(typography.quote_scale),
+            heading_rule: typography.heading_rule,
+            plain_inline_code: typography.plain_inline_code,
+        }
+    }
+
+    fn into_model(self) -> crate::model::ThemeTypography {
+        crate::model::ThemeTypography {
+            body_line_height: positive_ratio(self.body_line_height),
+            heading_scale: self.heading_scale.map(|mut scales| {
+                for scale in &mut scales {
+                    *scale = sane_ratio(*scale);
+                }
+                scales
+            }),
+            heading_line_height: positive_ratio(self.heading_line_height),
+            code_scale: positive_ratio(self.code_scale),
+            table_scale: positive_ratio(self.table_scale),
+            quote_scale: positive_ratio(self.quote_scale),
+            heading_rule: self.heading_rule,
+            plain_inline_code: self.plain_inline_code,
+        }
+    }
+}
+
+/// Clamps a hand-authored ratio into a usable range so a typo in a theme file
+/// cannot make text zero-sized or enormous. Non-finite values become absent.
+fn sane_ratio(value: f32) -> f32 {
+    if !value.is_finite() || value <= 0.0 {
+        return 1.0;
+    }
+    value.clamp(0.5, 3.0)
+}
+
+fn positive_ratio(value: Option<f32>) -> Option<f32> {
+    value
+        .filter(|ratio| ratio.is_finite() && *ratio > 0.0)
+        .map(sane_ratio)
+}
+
 impl From<ThemeFile> for ThemeDefinition {
     fn from(file: ThemeFile) -> Self {
         ThemeDefinition {
@@ -184,6 +271,7 @@ impl From<ThemeFile> for ThemeDefinition {
                 active_text: file.colors.active_text,
             },
             fonts: file.fonts.into_model(),
+            typography: file.typography.into_model(),
         }
     }
 }
@@ -204,6 +292,7 @@ impl From<ThemeDefinition> for ThemeFile {
                 active_text: theme.colors.active_text,
             },
             fonts: ThemeFontsFile::from_model(&theme.fonts),
+            typography: ThemeTypographyFile::from_model(&theme.typography),
         }
     }
 }
@@ -394,8 +483,9 @@ pub fn parse_legacy_theme_definition(text: &str) -> io::Result<ThemeDefinition> 
         name,
         is_dark,
         colors,
-        // The legacy key=value format never carried fonts.
+        // The legacy key=value format never carried fonts or typography.
         fonts: ThemeFonts::default(),
+        typography: crate::model::ThemeTypography::default(),
     })
 }
 
