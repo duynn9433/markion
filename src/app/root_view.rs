@@ -880,6 +880,9 @@ impl Render for MarkionApp {
                     .when(self.outline_position == OutlinePosition::Right && self.outline_visible, |row| {
                         row.child(sidebar_resize_handle_view(palette.border, DraggedSidebarHandle::RightOutline, cx))
                             .child(sidebar_panel_view(self, SidebarTab::Outline, true, cx))
+                    })
+                    .when(self.appearance_panel_open, |row| {
+                        row.child(appearance_panel_view(self, cx))
                     }),
             )
             .child(
@@ -4504,6 +4507,7 @@ pub(super) fn file_tree_entry_matches_query(
             .unwrap_or(false)
 }
 
+#[cfg(test)]
 pub(super) fn file_tree_content_width(entries: &[FileTreeEntry]) -> f32 {
     sidebar_tree_content_width(entries, SidebarStyle::COMPACT)
 }
@@ -4686,7 +4690,7 @@ pub(super) fn outline_panel_body(app: &MarkionApp, cx: &mut Context<MarkionApp>)
                             .bg(background)
                             .text_size(px(sidebar.font_size))
                             .line_height(px(OUTLINE_ROW_LINE_HEIGHT))
-                            .when(sidebar.roomy, |row| {
+                            .when(sidebar != SidebarStyle::COMPACT, |row| {
                                 row.py(px(sidebar.row_padding))
                                     .line_height(px(sidebar.line_height))
                             })
@@ -5907,6 +5911,12 @@ pub(super) fn active_menu_dropdown(
                 menu_shortcuts::CYCLE_THEME
             )),
         AppMenu::View => panel
+            .child(menu_action_button(
+                appearance_panel_label(language),
+                None,
+                palette,
+                cx.listener(|app, _, _, cx| app.toggle_appearance_panel(cx)),
+            ))
             .child(menu_action_button(
                 markion::ai_i18n::ai_t(language, markion::ai_i18n::AiMsg::Tab),
                 Some(
@@ -8062,6 +8072,14 @@ fn preferences_appearance_body(
                                 .text_color(palette.muted)
                                 .child(app.tr(Msg::PrefPanelThemeSection)),
                         )
+                        .child(preference_option_button(
+                            appearance_panel_label(app.language).to_string(),
+                            false,
+                            palette,
+                            cx.listener(|app, _: &MouseUpEvent, _, cx| {
+                                app.toggle_appearance_panel(cx);
+                            }),
+                        ))
                         .child(
                             preference_boolean_row(
                                 app.tr(Msg::PrefPanelFollowSystemAppearance),

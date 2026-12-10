@@ -1144,6 +1144,10 @@ pub struct ThemeFonts {
     pub editor: Option<String>,
     pub rendered: Option<String>,
     pub code: Option<String>,
+    pub interface: Option<String>,
+    /// These fonts win over the user's font preferences. Set on profiles made
+    /// in the appearance panel.
+    pub pinned: bool,
 }
 
 /// Optional proportions a theme may carry for rendered document typography.
@@ -1175,6 +1179,8 @@ pub struct ThemeTypography {
     pub heading_space: Option<f32>,
     /// Taller sidebar rows with disclosure chevrons and change dots.
     pub roomy_sidebar: bool,
+    /// Sidebar text size in pixels.
+    pub sidebar_size: Option<f32>,
 }
 
 impl ThemeTypography {
@@ -1412,6 +1418,7 @@ fn typora_typography() -> ThemeTypography {
         plain_inline_code: true,
         heading_space: None,
         roomy_sidebar: false,
+        sidebar_size: None,
     }
 }
 
@@ -1428,6 +1435,7 @@ fn read_typography() -> ThemeTypography {
         plain_inline_code: true,
         heading_space: Some(1.5),
         roomy_sidebar: true,
+        sidebar_size: None,
     }
 }
 

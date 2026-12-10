@@ -15483,6 +15483,8 @@ fn theme_fonts_apply_only_without_explicit_preference(cx: &mut TestAppContext) {
         let mut theme = builtin_theme_definitions().remove(0);
         theme.name = "Typo".to_string();
         theme.fonts = ThemeFonts {
+            interface: None,
+            pinned: false,
             editor: Some("Georgia".to_string()),
             rendered: Some("Georgia".to_string()),
             code: Some("Cascadia Code".to_string()),
@@ -34444,4 +34446,59 @@ fn watched_folders_skip_build_and_hidden_directories() {
             root.join("docs/deep")
         ]
     );
+}
+
+#[gpui::test]
+fn editing_a_preset_forks_one_profile_and_keeps_updating_it(cx: &mut TestAppContext) {
+    let temp = tempfile::tempdir().unwrap();
+    let themes = temp.path().to_path_buf();
+    let (app, cx) = cx.add_window_view(|_, cx| MarkionApp::new(cx));
+    app.update(cx, |app, cx| {
+        app.themes_dir = themes.clone();
+        app.custom_themes = Vec::new();
+        app.language = Language::En;
+        app.rendered_font_family = Some("Georgia".to_string());
+        app.apply_theme_by_name("Read Dark", cx);
+
+        for size in [14., 15., 16.] {
+            app.edit_profile(|theme| theme.typography.sidebar_size = Some(size), cx);
+        }
+        assert_eq!(app.selected_theme_name, "Read Dark (custom)");
+        assert_eq!(app.sidebar_style().font_size, 16.);
+        assert_eq!(std::fs::read_dir(&themes).unwrap().count(), 1);
+        // Document fonts still follow the preference until the profile sets one.
+        assert_eq!(app.resolved_font_families.rendered.as_ref(), "Georgia");
+
+        app.set_profile_font(FontSlot::Rendered, Some("Open Sans".into()), cx);
+        app.set_profile_font(FontSlot::Interface, Some("Noto Sans".into()), cx);
+        assert_eq!(app.resolved_font_families.rendered.as_ref(), "Open Sans");
+        assert_eq!(app.resolved_font_families.interface.as_ref(), "Noto Sans");
+        assert_eq!(app.rendered_font_family.as_deref(), Some("Georgia"));
+        let saved = markion::list_theme_definitions(&themes).unwrap();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].typography.sidebar_size, Some(16.));
+        assert_eq!(saved[0].fonts.interface.as_deref(), Some("Noto Sans"));
+
+        // A later choice in Preferences releases the profile font.
+        app.set_font_family(FontSlot::Rendered, Some("Noto Serif".into()), cx);
+        assert_eq!(app.resolved_font_families.rendered.as_ref(), "Noto Serif");
+
+        // Presets stay untouched and forking again gets a fresh name.
+        app.apply_theme_by_name("Read Dark", cx);
+        assert_eq!(app.sidebar_style().font_size, 13.5);
+        app.edit_profile(|theme| theme.typography.heading_rule = false, cx);
+        assert_eq!(app.selected_theme_name, "Read Dark (custom 2)");
+
+        app.delete_active_profile(cx);
+        assert_eq!(app.selected_theme_name, "Read Dark");
+        assert_eq!(std::fs::read_dir(&themes).unwrap().count(), 1);
+    });
+}
+
+#[test]
+fn panel_font_arrows_cycle_through_the_default() {
+    let fonts = ["A", "B"];
+    assert_eq!(cycle_font(&fonts, None, true).as_deref(), Some("A"));
+    assert_eq!(cycle_font(&fonts, Some("B"), true), None);
+    assert_eq!(cycle_font(&fonts, None, false).as_deref(), Some("B"));
 }

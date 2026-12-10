@@ -2855,29 +2855,33 @@ impl MarkionApp {
     /// can detect an actual change and invalidate measurements only then.
     pub(super) fn recompute_resolved_font_families(&mut self) -> ResolvedFontFamilies {
         let theme_fonts = self.active_theme_definition().fonts;
+        let pinned = theme_fonts.pinned;
+        let resolve = |preference: Option<&str>, theme: Option<&str>, default: &'static str| {
+            let preference = preference.filter(|_| !pinned || theme.is_none());
+            SharedString::from(resolve_font_family(preference, theme, default).to_string())
+        };
         self.resolved_font_families = ResolvedFontFamilies {
-            editor: resolve_font_family(
+            editor: resolve(
                 self.editor_font_family.as_deref(),
                 theme_fonts.editor.as_deref(),
                 SYSTEM_UI_FONT_FAMILY,
             )
             .into(),
-            rendered: resolve_font_family(
+            rendered: resolve(
                 self.rendered_font_family.as_deref(),
                 theme_fonts.rendered.as_deref(),
                 SYSTEM_UI_FONT_FAMILY,
             )
             .into(),
-            code: resolve_font_family(
+            code: resolve(
                 self.code_font_family.as_deref(),
                 theme_fonts.code.as_deref(),
                 DEFAULT_CODE_FONT_FAMILY,
             )
             .into(),
-            // Themes carry document fonts only.
-            interface: resolve_font_family(
+            interface: resolve(
                 self.interface_font_family.as_deref(),
-                None,
+                theme_fonts.interface.as_deref(),
                 SYSTEM_UI_FONT_FAMILY,
             )
             .into(),
@@ -3354,6 +3358,7 @@ mod ai_panel;
 /// newline-free lines hit the cap; real grapheme clusters are tens of bytes at
 /// most, so a 1 KB lookback never changes the result in practice.
 mod appearance;
+mod appearance_panel;
 mod application;
 mod bootstrap;
 mod code_format_prefs;
@@ -3433,6 +3438,7 @@ mod tests;
 #[cfg(test)]
 mod typewriter_content_tests;
 
+use appearance_panel::*;
 use bootstrap::{bind_app_keys, install_menus};
 use diagram::*;
 use editor_element::EditorElement;
@@ -3536,6 +3542,8 @@ struct MarkionApp {
     /// Active theme's typography, kept beside the palette so metrics never
     /// look the theme up during rendering.
     theme_typography: ThemeTypography,
+    /// Whether the appearance tuning panel is docked beside the document.
+    appearance_panel_open: bool,
     /// Whether the in-app Preferences panel (theme + language picker +
     /// shortcut editor) is open.
     preferences_panel_open: bool,

@@ -59,6 +59,7 @@ fn default_colors() -> ThemeColors {
 /// plain_inline_code = true
 /// heading_space = 1.5
 /// roomy_sidebar = true
+/// sidebar_size = 13.5
 /// ```
 #[derive(Serialize, Deserialize)]
 struct ThemeFile {
@@ -156,6 +157,10 @@ struct ThemeFontsFile {
     rendered: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    interface: Option<String>,
+    #[serde(default)]
+    pinned: bool,
 }
 
 impl ThemeFontsFile {
@@ -164,6 +169,8 @@ impl ThemeFontsFile {
             editor: normalize_theme_font(fonts.editor.as_deref()),
             rendered: normalize_theme_font(fonts.rendered.as_deref()),
             code: normalize_theme_font(fonts.code.as_deref()),
+            interface: normalize_theme_font(fonts.interface.as_deref()),
+            pinned: fonts.pinned,
         }
     }
 
@@ -172,8 +179,16 @@ impl ThemeFontsFile {
             editor: normalize_theme_font(self.editor.as_deref()),
             rendered: normalize_theme_font(self.rendered.as_deref()),
             code: normalize_theme_font(self.code.as_deref()),
+            interface: normalize_theme_font(self.interface.as_deref()),
+            pinned: self.pinned,
         }
     }
+}
+
+fn sidebar_pixels(value: Option<f32>) -> Option<f32> {
+    value
+        .filter(|size| size.is_finite() && *size > 0.)
+        .map(|size| size.clamp(10., 20.))
 }
 
 /// Empty or whitespace-only family names are treated as absent so a
@@ -206,6 +221,8 @@ struct ThemeTypographyFile {
     heading_space: Option<f32>,
     #[serde(default)]
     roomy_sidebar: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sidebar_size: Option<f32>,
 }
 
 impl ThemeTypographyFile {
@@ -226,6 +243,7 @@ impl ThemeTypographyFile {
             plain_inline_code: typography.plain_inline_code,
             heading_space: positive_ratio(typography.heading_space),
             roomy_sidebar: typography.roomy_sidebar,
+            sidebar_size: sidebar_pixels(typography.sidebar_size),
         }
     }
 
@@ -246,6 +264,7 @@ impl ThemeTypographyFile {
             plain_inline_code: self.plain_inline_code,
             heading_space: positive_ratio(self.heading_space),
             roomy_sidebar: self.roomy_sidebar,
+            sidebar_size: sidebar_pixels(self.sidebar_size),
         }
     }
 }

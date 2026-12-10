@@ -396,6 +396,7 @@ impl MarkionApp {
             selected_theme_name: active_theme.name,
             theme_palette,
             theme_typography,
+            appearance_panel_open: false,
             preferences_panel_open: false,
             preferences_tab: PreferencesTab::default(),
             preferences_panel_focus: cx.focus_handle(),
@@ -2743,11 +2744,16 @@ impl MarkionApp {
     }
 
     pub(super) fn sidebar_style(&self) -> SidebarStyle {
-        if self.theme_typography.roomy_sidebar {
+        let mut style = if self.theme_typography.roomy_sidebar {
             SidebarStyle::ROOMY
         } else {
             SidebarStyle::COMPACT
+        };
+        if let Some(size) = self.theme_typography.sidebar_size {
+            style.font_size = size;
+            style.line_height = (size * 1.48).round();
         }
+        style
     }
 
     pub(super) fn palette(&self) -> ThemePalette {

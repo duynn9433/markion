@@ -160,6 +160,7 @@ impl MarkionApp {
                 editor: Some("Cascadia Code".to_string()),
                 rendered: Some("Georgia".to_string()),
                 code: Some("Consolas".to_string()),
+                ..ThemeFonts::default()
             },
             typography: ThemeTypography::default(),
         };
@@ -604,6 +605,17 @@ impl MarkionApp {
         cx: &mut Context<Self>,
     ) {
         let family = markion::normalize_font_family(family.as_deref());
+        // The latest choice wins: release a profile font covering this slot.
+        let fonts = self.active_theme_definition().fonts;
+        let pinned = match slot {
+            FontSlot::Editor => fonts.editor,
+            FontSlot::Rendered => fonts.rendered,
+            FontSlot::Code => fonts.code,
+            FontSlot::Interface => fonts.interface,
+        };
+        if fonts.pinned && pinned.is_some() {
+            self.set_profile_font(slot, None, cx);
+        }
         let current = match slot {
             FontSlot::Editor => &mut self.editor_font_family,
             FontSlot::Rendered => &mut self.rendered_font_family,
