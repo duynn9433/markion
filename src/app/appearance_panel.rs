@@ -11,12 +11,30 @@ pub(super) const APPEARANCE_PANEL_WIDTH: f32 = 290.;
 
 /// Presets offered at the top of the panel; every theme stays available in
 /// Preferences.
-const PRESETS: [&str; 6] = [
-    "Read Dark",
+const LIGHT_PRESETS: [&str; 10] = [
     "Read Light",
-    "Typora Dark",
     "Typora Light",
+    "GitHub Light",
+    "Catppuccin Latte",
+    "Solarized Light",
+    "Gruvbox Light",
+    "One Light",
+    "Tokyo Night Light",
+    "Sepia",
     "Paper",
+];
+
+const DARK_PRESETS: [&str; 11] = [
+    "Read Dark",
+    "Typora Dark",
+    "GitHub Dark",
+    "Catppuccin Mocha",
+    "Dracula",
+    "Nord",
+    "Gruvbox Dark",
+    "One Dark",
+    "Tokyo Night",
+    "Solarized Dark",
     "Ink",
 ];
 
@@ -407,10 +425,15 @@ pub(super) fn appearance_panel_view(
     let active = app.selected_theme_name.clone();
     let is_profile = !is_builtin_theme(&active);
 
-    let mut presets = div().flex().flex_wrap().gap_1();
-    for name in PRESETS {
-        presets = presets.child(chip(name.to_string(), active == name, palette, cx));
-    }
+    let preset_row = |names: &[&str], cx: &mut Context<MarkionApp>| {
+        let mut row = div().flex().flex_wrap().gap_1();
+        for name in names {
+            row = row.child(chip(name.to_string(), active == *name, palette, cx));
+        }
+        row
+    };
+    let light = preset_row(&LIGHT_PRESETS, cx);
+    let dark = preset_row(&DARK_PRESETS, cx);
     let mut profiles = div().flex().flex_wrap().gap_1();
     for custom in &app.custom_themes {
         if !is_builtin_theme(&custom.name) {
@@ -546,8 +569,10 @@ pub(super) fn appearance_panel_view(
                     |app, cx| app.toggle_appearance_panel(cx),
                 )),
         )
-        .child(section_title(say("MẪU CÓ SẴN", "PRESETS"), palette))
-        .child(presets)
+        .child(section_title(say("MẪU SÁNG", "LIGHT PRESETS"), palette))
+        .child(light)
+        .child(section_title(say("MẪU TỐI", "DARK PRESETS"), palette))
+        .child(dark)
         .child(section_title(say("CỦA BẠN", "YOUR PROFILES"), palette))
         .child(profiles)
         .child(div().mt_1().text_color(palette.muted).child(if is_profile {

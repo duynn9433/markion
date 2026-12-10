@@ -1337,56 +1337,56 @@ pub fn builtin_theme_definitions() -> Vec<ThemeDefinition> {
             ),
         ),
         // --- Popular editor themes ---
-        ThemeDefinition::palette(
+        reading_theme(
             "GitHub Light",
             false,
             ThemeColors::new(
                 0xffffff, 0xffffff, 0xf6f8fa, 0x24292f, 0x57606a, 0xd0d7de, 0xddf4ff, 0x0969da,
             ),
         ),
-        ThemeDefinition::palette(
+        reading_theme(
             "GitHub Dark",
             true,
             ThemeColors::new(
                 0x0d1117, 0x161b22, 0x21262d, 0xc9d1d9, 0x8b949e, 0x30363d, 0x17365d, 0x58a6ff,
             ),
         ),
-        ThemeDefinition::palette(
+        reading_theme(
             "Solarized Light",
             false,
             ThemeColors::new(
                 0xfdf6e3, 0xeee8d5, 0xfdf6e3, 0x073642, 0x93a1a1, 0xeee8d5, 0xeee8d5, 0x268bd2,
             ),
         ),
-        ThemeDefinition::palette(
+        reading_theme(
             "Solarized Dark",
             true,
             ThemeColors::new(
                 0x002b36, 0x073642, 0x073642, 0x93a1a1, 0x586e75, 0x073642, 0x073642, 0x268bd2,
             ),
         ),
-        ThemeDefinition::palette(
+        reading_theme(
             "One Light",
             false,
             ThemeColors::new(
                 0xfafafa, 0xffffff, 0xf3f3f3, 0x383a42, 0x696c77, 0xe5e5e6, 0xe6f0ff, 0x4078f2,
             ),
         ),
-        ThemeDefinition::palette(
+        reading_theme(
             "One Dark",
             true,
             ThemeColors::new(
                 0x282c34, 0x21252b, 0x2c313c, 0xabb2bf, 0x5c6370, 0x3b4048, 0x323842, 0x61afef,
             ),
         ),
-        ThemeDefinition::palette(
+        reading_theme(
             "Tokyo Night",
             true,
             ThemeColors::new(
                 0x1a1b26, 0x16161e, 0x1f2335, 0xc0caf5, 0x565f89, 0x2a2e44, 0x283457, 0x7aa2f7,
             ),
         ),
-        ThemeDefinition::palette(
+        reading_theme(
             "Tokyo Night Light",
             false,
             ThemeColors::new(
@@ -1397,6 +1397,55 @@ pub fn builtin_theme_definitions() -> Vec<ThemeDefinition> {
         typora_dark_theme(),
         read_light_theme(),
         read_dark_theme(),
+        reading_theme(
+            "Dracula",
+            true,
+            ThemeColors::new(
+                0x21222c, 0x21222c, 0x282a36, 0xf8f8f2, 0xa4abc4, 0x44475a, 0x44475a, 0xbd93f9,
+            ),
+        ),
+        reading_theme(
+            "Nord",
+            true,
+            ThemeColors::new(
+                0x272c36, 0x272c36, 0x2e3440, 0xd8dee9, 0x9aa5b8, 0x434c5e, 0x3b4252, 0x88c0d0,
+            ),
+        ),
+        reading_theme(
+            "Catppuccin Mocha",
+            true,
+            ThemeColors::new(
+                0x181825, 0x181825, 0x1e1e2e, 0xcdd6f4, 0xa6adc8, 0x313244, 0x313244, 0x89b4fa,
+            ),
+        ),
+        reading_theme(
+            "Catppuccin Latte",
+            false,
+            ThemeColors::new(
+                0xe6e9ef, 0xe6e9ef, 0xeff1f5, 0x4c4f69, 0x6c6f85, 0xccd0da, 0xccd0da, 0x1e66f5,
+            ),
+        ),
+        reading_theme(
+            "Gruvbox Dark",
+            true,
+            ThemeColors::new(
+                0x1d2021, 0x1d2021, 0x282828, 0xebdbb2, 0xa89984, 0x3c3836, 0x3c3836, 0x83a598,
+            ),
+        ),
+        reading_theme(
+            "Gruvbox Light",
+            false,
+            ThemeColors::new(
+                0xf2e5bc, 0xf2e5bc, 0xfbf1c7, 0x3c3836, 0x7c6f64, 0xd5c4a1, 0xebdbb2, 0x076678,
+            ),
+        ),
+        reading_theme(
+            "Sepia",
+            false,
+            ThemeColors::new(
+                0xefe6d2, 0xefe6d2, 0xf8f1e0, 0x43382b, 0x7d6e5b, 0xddd0b4, 0xd9c79c, 0x8a5a2b,
+            ),
+        ),
     ]
 }
 
@@ -1419,6 +1468,14 @@ fn typora_typography() -> ThemeTypography {
         heading_space: None,
         roomy_sidebar: false,
         sidebar_size: None,
+    }
+}
+
+/// A well-known palette laid out like the Read themes.
+fn reading_theme(name: &str, is_dark: bool, colors: ThemeColors) -> ThemeDefinition {
+    ThemeDefinition {
+        typography: read_typography(),
+        ..ThemeDefinition::palette(name, is_dark, colors)
     }
 }
 

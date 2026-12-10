@@ -34502,3 +34502,40 @@ fn panel_font_arrows_cycle_through_the_default() {
     assert_eq!(cycle_font(&fonts, Some("B"), true), None);
     assert_eq!(cycle_font(&fonts, None, false).as_deref(), Some("B"));
 }
+
+#[test]
+fn well_known_presets_are_readable_on_their_own_canvas() {
+    fn luminance(color: u32) -> f32 {
+        let channel = |shift: u32| {
+            let value = ((color >> shift) & 0xff) as f32 / 255.;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
+    for name in [
+        "Dracula",
+        "Nord",
+        "Catppuccin Mocha",
+        "Catppuccin Latte",
+        "Gruvbox Dark",
+        "Gruvbox Light",
+        "Sepia",
+    ] {
+        let theme = markion::builtin_theme_definitions()
+            .into_iter()
+            .find(|theme| theme.name == name)
+            .unwrap_or_else(|| panic!("missing preset {name}"));
+        let canvas = luminance(theme.colors.surface_bg) + 0.05;
+        let contrast = |color: u32| {
+            let other = luminance(color) + 0.05;
+            canvas.max(other) / canvas.min(other)
+        };
+        assert!(contrast(theme.colors.text) >= 4.5, "{name} body text");
+        assert!(contrast(theme.colors.muted) >= 3.0, "{name} muted text");
+        assert_eq!(theme.is_dark, canvas < 0.25, "{name} polarity");
+    }
+}
