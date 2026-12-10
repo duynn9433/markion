@@ -908,8 +908,18 @@ impl Render for MarkionApp {
                             .whitespace_nowrap()
                             .child(status_feedback),
                     )
-                    .child(git_panel::workspace_entry(self, cx))
-                    .child(ai_panel::entry_view(self, cx))
+                    // The calm Read look shows these only once they have
+                    // something to report; both stay reachable from menus.
+                    .when(
+                        !self.sidebar_style().roomy
+                            || git_panel::backup_sync_presentation(self).state
+                                != markion_git_sync::BackupSyncState::NotConfigured,
+                        |row| row.child(git_panel::workspace_entry(self, cx)),
+                    )
+                    .when(
+                        !self.sidebar_style().roomy || self.ai_ui.running(),
+                        |row| row.child(ai_panel::entry_view(self, cx)),
+                    )
                     .when(!self.compact_interface, |row| row.child(self.outline_toggle_button(cx)))
                     .child(
                         div()
